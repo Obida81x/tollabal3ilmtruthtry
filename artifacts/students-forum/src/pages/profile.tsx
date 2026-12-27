@@ -9,7 +9,7 @@ import {
   useUpdateMyProfile,
   getGetCurrentUserQueryKey,
 } from "@workspace/api-client-react";
-import { useAuth, useRequireAuth } from "@/lib/auth";
+import { useAuth, useRequireAuth, finishLogout, replaceLocalToken } from "@/lib/auth";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -53,11 +53,9 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const requestCode = async () => {
     setError(null); setLoading(true);
     try {
-      const res = await fetch("/api/auth/request-password-change", { method: "POST", credentials: "include" });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Failed to send code"); return; }
+      await customFetch("/api/auth/request-password-change", { method: "POST" });
       setCodeSent(true); setStep(2);
-    } catch { setError("Network error"); }
+    } catch { setError(t("security.passwordSendError")); }
     finally { setLoading(false); }
   };
 
@@ -66,20 +64,24 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     if (newPwd !== confirmPwd) { setError(t("security.passwordMismatch")); return; }
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/confirm-password-change", {
+      await customFetch("/api/auth/confirm-password-change", {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: code.trim(), newPassword: newPwd }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Failed to change password"); return; }
+      replaceLocalToken();
+      setNewPwd(""); setConfirmPwd(""); setCode("");
       setSuccess(true);
-    } catch { setError("Network error"); }
+    } catch { setError(t("security.passwordConfirmError")); }
     finally { setLoading(false); }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => {
+      if (loading) return;
+      if (success) finishLogout();
+      else onOpenChange(value);
+    }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle style={{ fontFamily: "var(--app-font-serif)" }}>{t("security.changePassword")}</DialogTitle>
@@ -326,6 +328,23 @@ export default function ProfilePage() {
   });
   const updateProfile = useUpdateMyProfile();
 
+  // بداية الخروج الشامل: لا نمسح الجلسة المحلية قبل تأكيد الخادم.
+  const [ending, setEnding] = useState(false);
+  const [endError, setEndError] = useState(false);
+  const logoutAll = async () => {
+    if (ending || !window.confirm(t("security.logoutConfirm"))) return;
+    setEnding(true);
+    setEndError(false);
+    try {
+      await customFetch("/api/auth/logout-all", { method: "POST" });
+      finishLogout();
+    } catch {
+      setEndError(true);
+      setEnding(false);
+    }
+  };
+  // نهاية الخروج الشامل
+
   const isOwn = !!me && !!user && me.id === user.id;
   const BackIcon = lang === "ar" ? ArrowRight : ArrowLeft;
 
@@ -431,7 +450,11 @@ export default function ProfilePage() {
                     <Button variant="outline" size="sm" className="gap-2" onClick={() => setEmailOpen(true)} data-testid="button-change-email">
                       <Mail className="h-4 w-4" /> {t("security.changeEmail")}
                     </Button>
+                    <Button type="button" variant="outline" size="sm" disabled={ending} onClick={logoutAll} data-testid="logout-all">
+                      {t("security.logoutAll")}
+                    </Button>
                   </div>
+                  {endError && <p role="alert" className="text-sm text-destructive">{t("security.logoutError")}</p>}
                   <p className="text-xs text-muted-foreground mt-3">
                     {me?.email && (
                       <span className="flex items-center gap-1">

@@ -8,6 +8,7 @@ export const emailChangesTable = pgTable("email_changes", {
     .references(() => usersTable.id, { onDelete: "cascade" }),
   newEmail: varchar("new_email", { length: 254 }).notNull(),
   codeHash: varchar("code_hash", { length: 64 }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
   expiresAt: timestamp("expires_at").notNull(),
   consumedAt: timestamp("consumed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

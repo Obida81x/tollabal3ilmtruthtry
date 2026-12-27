@@ -789,30 +789,6 @@ export const UploadFileBody = zod.object({
 
 
 /**
- * @summary Verify admin password and elevate the current session
- */
-export const AdminLoginBody = zod.object({
-  "password": zod.string()
-})
-
-export const AdminLoginResponse = zod.object({
-  "id": zod.number(),
-  "username": zod.string(),
-  "displayName": zod.string(),
-  "email": zod.string().email().nullish(),
-  "gender": zod.enum(['male', 'female']),
-  "country": zod.string().nullish(),
-  "bio": zod.string().nullish(),
-  "avatarUrl": zod.string().nullish(),
-  "isAdmin": zod.boolean(),
-  "isMainAdmin": zod.boolean(),
-  "isMufti": zod.boolean(),
-  "isActive": zod.boolean(),
-  "createdAt": zod.coerce.date()
-})
-
-
-/**
  * @summary List all members (admin only)
  */
 export const AdminListUsersResponseItem = zod.object({

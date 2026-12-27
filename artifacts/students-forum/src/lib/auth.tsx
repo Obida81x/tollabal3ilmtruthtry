@@ -68,3 +68,28 @@ export function useRequireAuth(): CurrentUser {
   }
   return user;
 }
+
+// بداية إدارة الجلسة المحلية: لا نترك رمز الحساب السابق في أي من المخزنين.
+export function replaceLocalToken(token?: string, remember = false) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    try {
+      window[name].removeItem("auth_token");
+    } catch {
+      // قد يمنع المتصفح التخزين. تبقى الجلسة المحمية في ملف الارتباط.
+    }
+  }
+  if (token) {
+    try {
+      (remember ? localStorage : sessionStorage).setItem("auth_token", token);
+    } catch {
+      // يبقى تسجيل الدخول ممكناً عبر ملف الارتباط.
+    }
+  }
+}
+
+export function finishLogout() {
+  replaceLocalToken();
+  // إعادة تحميل التطبيق تزيل بيانات الحساب المخزنة في ذاكرة الاستعلامات.
+  window.location.replace("/login");
+}
+// نهاية إدارة الجلسة المحلية

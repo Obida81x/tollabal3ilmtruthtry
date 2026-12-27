@@ -16,9 +16,8 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import { useLogout, getGetCurrentUserQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useAuth, finishLogout } from "@/lib/auth";
+import { useLogout } from "@workspace/api-client-react";
 import { Logo } from "@/components/Logo";
 import { InitialsAvatar } from "@/components/InitialsAvatar";
 import { Button } from "@/components/ui/button";
@@ -28,9 +27,8 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const logout = useLogout();
   const { t } = useTranslation();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -55,11 +53,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const handleLogout = () => {
     logout.mutate(undefined, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
-        setMoreOpen(false);
-        setLocation("/");
-      },
+      onSuccess: finishLogout,
     });
   };
 

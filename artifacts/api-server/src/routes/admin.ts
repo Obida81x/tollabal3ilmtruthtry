@@ -1,13 +1,7 @@
 import { Router, type IRouter } from "express";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+import { db, usersTable, postsTable, meetingsTable } from "@workspace/db";
 import {
-  db,
-  usersTable,
-  postsTable,
-  meetingsTable,
-} from "@workspace/db";
-import {
-  AdminLoginBody,
   AdminSetAdminBody,
   AdminSetAdminParams,
   AdminSetActiveBody,
@@ -16,12 +10,12 @@ import {
   AdminDeleteMeetingParams,
 } from "@workspace/api-zod";
 import { requireUser, getUserId } from "../lib/auth";
+import { revokeAll } from "../lib/sessions";
 import { serializeUser } from "../lib/serializers";
 
 const router: IRouter = Router();
 
-const ADMIN_PASSWORD = process.env.ADMIN_PANEL_PASSWORD ?? "admin1234";
-
+// بداية إدارة الصلاحيات: نقرأ الدور الفعلي للحساب من قاعدة البيانات.
 async function loadCurrentAdmin(req: Parameters<typeof requireUser>[0]) {
   const userId = getUserId(req);
   if (!userId) return null;
@@ -34,42 +28,7 @@ async function loadCurrentAdmin(req: Parameters<typeof requireUser>[0]) {
   return u;
 }
 
-router.post("/admin/login", requireUser, async (req, res): Promise<void> => {
-  const parsed = AdminLoginBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-  const userId = getUserId(req);
-  if (!userId) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
-  if (parsed.data.password !== ADMIN_PASSWORD) {
-    res.status(401).json({ error: "Incorrect admin password." });
-    return;
-  }
-  const [u] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
-    .limit(1);
-  if (!u || !u.isActive) {
-    res.status(403).json({ error: "Account is not active." });
-    return;
-  }
-  if (!u.isAdmin) {
-    const [updated] = await db
-      .update(usersTable)
-      .set({ isAdmin: true })
-      .where(eq(usersTable.id, userId))
-      .returning();
-    res.json(serializeUser(updated ?? u));
-    return;
-  }
-  res.json(serializeUser(u));
-});
-
+// انتهى دعم بوابة كلمة المرور المشتركة. التعيين محصور بالمشرف الرئيسي.
 router.get("/admin/users", requireUser, async (req, res): Promise<void> => {
   const me = await loadCurrentAdmin(req);
   if (!me) {
@@ -124,12 +83,23 @@ router.post(
       });
       return;
     }
-    const [updated] = await db
-      .update(usersTable)
-      .set({ isAdmin: body.data.value })
-      .where(eq(usersTable.id, targetId))
-      .returning();
-    res.json(serializeUser(updated!));
+    // لا تنتقل صلاحية جديدة إلى جلسة قديمة، وعلى صاحب الحساب تسجيل الدخول مجدداً.
+    const updated = await db.transaction(async (tx) => {
+      const [changed] = await tx
+        .update(usersTable)
+        .set({ isAdmin: body.data.value })
+        .where(
+          and(eq(usersTable.id, targetId), eq(usersTable.isMainAdmin, false)),
+        )
+        .returning();
+      if (changed) await revokeAll(tx, targetId);
+      return changed;
+    });
+    if (!updated) {
+      res.sendStatus(409);
+      return;
+    }
+    res.json(serializeUser(updated));
   },
 );
 
@@ -150,7 +120,9 @@ router.post(
     }
     const targetId = params.data.id;
     if (targetId === me.id) {
-      res.status(400).json({ error: "You cannot change your own active status." });
+      res
+        .status(400)
+        .json({ error: "You cannot change your own active status." });
       return;
     }
     const [target] = await db
@@ -174,14 +146,31 @@ router.post(
       });
       return;
     }
-    const [updated] = await db
-      .update(usersTable)
-      .set({ isActive: body.data.value })
-      .where(eq(usersTable.id, targetId))
-      .returning();
-    res.json(serializeUser(updated!));
+    // نعيد فرض قيود الدور داخل التحديث حتى لو تغيّر الحساب أثناء الطلب.
+    const updated = await db.transaction(async (tx) => {
+      const [changed] = await tx
+        .update(usersTable)
+        .set({ isActive: body.data.value })
+        .where(
+          and(
+            eq(usersTable.id, targetId),
+            eq(usersTable.isMainAdmin, false),
+            me.isMainAdmin ? undefined : eq(usersTable.isAdmin, false),
+          ),
+        )
+        .returning();
+      if (changed && !changed.isActive) await revokeAll(tx, targetId);
+      return changed;
+    });
+    if (!updated) {
+      res.sendStatus(409);
+      return;
+    }
+    res.json(serializeUser(updated));
   },
 );
+
+// نهاية إدارة الصلاحيات
 
 router.delete(
   "/admin/posts/:id",

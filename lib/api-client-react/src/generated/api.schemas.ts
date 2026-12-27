@@ -454,10 +454,6 @@ export interface AdminUpdateBookBody {
   category?: string;
 }
 
-export interface AdminLoginBody {
-  password: string;
-}
-
 export interface AdminToggleBody {
   value: boolean;
 }

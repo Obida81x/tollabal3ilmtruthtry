@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, emailChangesTable, usersTable } from "@workspace/db";
 import { getUserId, requireUser, verifyPassword } from "../lib/auth";
 import { sendEmail } from "../lib/email";
+import { allow, maxCodeAttempts, tooMany } from "../lib/limits";
 
 // بداية سياسة التحقق: لا نحتاج إلى أعمدة جديدة لحفظ الرمزين.
 export const emailChangeRouter = Router();
@@ -63,6 +64,7 @@ emailChangeRouter.post(
       return;
     }
     const { newEmail, currentPassword } = input.data;
+    if (!(await allow("email-password", String(id), 8))) return tooMany(res);
     const [user] = await db
       .select()
       .from(usersTable)
@@ -179,7 +181,12 @@ emailChangeRouter.post(
         .where(eq(emailChangesTable.userId, id))
         .orderBy(desc(emailChangesTable.id))
         .limit(1);
-      if (!row || row.consumedAt || row.expiresAt.getTime() <= Date.now())
+      if (
+        !row ||
+        row.consumedAt ||
+        row.attempts >= maxCodeAttempts ||
+        row.expiresAt.getTime() <= Date.now()
+      )
         return false;
       const expected = digest(
         id,
@@ -191,8 +198,18 @@ emailChangeRouter.post(
       if (
         row.codeHash.length !== expected.length ||
         !timingSafeEqual(Buffer.from(row.codeHash), Buffer.from(expected))
-      )
+      ) {
+        // نحتسب كل زوج خاطئ مرة واحدة ونلغي الطلب عند بلوغ السقف.
+        const attempts = row.attempts + 1;
+        await tx
+          .update(emailChangesTable)
+          .set({
+            attempts,
+            consumedAt: attempts >= maxCodeAttempts ? new Date() : null,
+          })
+          .where(eq(emailChangesTable.id, row.id));
         return false;
+      }
       if (!(await lockEmail(tx, row.newEmail))) return false;
       await tx
         .update(emailChangesTable)

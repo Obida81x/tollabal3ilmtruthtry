@@ -35,21 +35,27 @@ export function hashToken(token: string): string {
 declare module "express-session" {
   interface SessionData {
     userId?: number;
+    tokenHash?: string;
   }
 }
 
-declare module "express-serve-static-core" {
-  interface Request {
-    userId?: number;
+// بداية هوية الطلب: يكتبها وسيط التحقق بعد فحص حالة الحساب.
+declare global {
+  namespace Express {
+    interface Request {
+      userId?: number;
+      authHash?: string;
+    }
   }
 }
+// نهاية هوية الطلب
 
 export function requireUser(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (!req.userId && !req.session.userId) {
+  if (!req.userId) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
@@ -57,5 +63,5 @@ export function requireUser(
 }
 
 export function getUserId(req: Request): number | null {
-  return req.userId ?? req.session.userId ?? null;
+  return req.userId ?? null;
 }

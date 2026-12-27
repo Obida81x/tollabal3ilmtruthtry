@@ -1,40 +1,20 @@
 import {
   db,
-  usersTable,
   chatGroupsTable,
   booksTable,
   meetingsTable,
   testsTable,
   testQuestionsTable,
-  postsTable,
 } from "@workspace/db";
-import { hashPassword } from "./lib/auth";
-import { sql, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
-async function ensureMainAdmin(): Promise<void> {
-  const [existing] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.username, "admin"))
-    .limit(1);
-  if (existing) {
-    if (!existing.isMainAdmin || !existing.isAdmin) {
-      await db
-        .update(usersTable)
-        .set({ isAdmin: true, isMainAdmin: true, isActive: true })
-        .where(eq(usersTable.id, existing.id));
-      console.log("Promoted existing 'admin' user to main administrator.");
-    }
-  }
-}
-
+// بداية البيانات التجريبية: لا ننشئ حسابات إدارية ولا نرفع صلاحية أي اسم موجود.
 async function main(): Promise<void> {
   const [{ count }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(testsTable);
   if ((count ?? 0) > 0) {
-    console.log("Seed already applied. Ensuring main admin role.");
-    await ensureMainAdmin();
+    console.log("Seed already applied.");
     return;
   }
 
@@ -507,44 +487,13 @@ async function main(): Promise<void> {
     },
   ]);
 
-  console.log("Seeding sample admin user and posts...");
-  const { hash, salt } = hashPassword("password123");
-  const [admin] = await db
-    .insert(usersTable)
-    .values({
-      username: "admin",
-      displayName: "Abu 'Abdillah",
-      gender: "male",
-      country: "Madinah",
-      bio: "Caretaker of this forum. May Allah accept from us all.",
-      passwordHash: hash,
-      passwordSalt: salt,
-      isAdmin: true,
-      isMainAdmin: true,
-      isActive: true,
-    })
-    .returning();
-  if (admin) {
-    await db.insert(postsTable).values([
-      {
-        userId: admin.id,
-        content:
-          "Welcome to our forum, dear brothers and sisters. May Allah make this gathering a means of sincere knowledge and good companionship. Begin with the foundations: Tawheed, then knowledge of His Names and Attributes, then the rulings of worship.",
-      },
-      {
-        userId: admin.id,
-        content:
-          "Reminder: 'Indeed, Allah does not look at your bodies or your faces, but He looks at your hearts and your deeds.' (Sahih Muslim)",
-      },
-    ]);
-  }
-
+  // نهاية البيانات التجريبية
   console.log("Seed complete.");
 }
 
 main()
   .then(() => process.exit(0))
-  .catch((err) => {
-    console.error(err);
+  .catch(() => {
+    console.error("Seed failed");
     process.exit(1);
   });

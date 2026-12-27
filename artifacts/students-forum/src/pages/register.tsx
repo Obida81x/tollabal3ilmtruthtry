@@ -1,3 +1,4 @@
+import { replaceLocalToken } from "@/lib/auth";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -66,8 +67,10 @@ export default function RegisterPage() {
         },
       },
       {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
+        onSuccess: async (data) => {
+          replaceLocalToken((data as { token?: string }).token, true);
+          queryClient.removeQueries({ type: "inactive" });
+          await queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
           setLocation("/home");
         },
         onError: (err) => {

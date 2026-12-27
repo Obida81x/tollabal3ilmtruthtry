@@ -13,7 +13,6 @@ import {
   Video,
 } from "lucide-react";
 import {
-  useAdminLogin,
   useAdminListUsers,
   useAdminSetAdmin,
   useAdminSetActive,
@@ -32,7 +31,6 @@ import {
   useAnswerFatwa,
   usePublishFatwa,
   getAdminListUsersQueryKey,
-  getGetCurrentUserQueryKey,
   getListMeetingsQueryKey,
   getListBooksQueryKey,
   getAdminListMuftisQueryKey,
@@ -95,94 +93,6 @@ type Book = {
   language: string;
   category: string;
 };
-
-function PasswordGate({ onSuccess }: { onSuccess: () => void }) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const login = useAdminLogin();
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    login.mutate(
-      { data: { password } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: getGetCurrentUserQueryKey(),
-          });
-          onSuccess();
-        },
-        onError: (err) => {
-          setError(
-            (err as { message?: string })?.message ?? t("admin.gate.invalid"),
-          );
-        },
-      },
-    );
-  };
-
-  return (
-    <div className="max-w-md mx-auto px-6 py-12">
-      <Card className="border-card-border">
-        <CardContent className="p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-md bg-primary/10 text-primary flex items-center justify-center">
-              <Lock className="h-6 w-6" />
-            </div>
-            <div>
-              <h2
-                className="text-xl"
-                style={{ fontFamily: "var(--app-font-serif)" }}
-              >
-                {t("admin.gate.title")}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {t("admin.gate.subtitle")}
-              </p>
-            </div>
-          </div>
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-password">{t("admin.gate.password")}</Label>
-              <Input
-                id="admin-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                data-testid="input-admin-password"
-                autoFocus
-              />
-            </div>
-            {error && (
-              <p
-                className="text-sm text-destructive"
-                data-testid="text-admin-gate-error"
-              >
-                {error}
-              </p>
-            )}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={!password || login.isPending}
-              data-testid="button-admin-gate-submit"
-            >
-              {login.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                t("admin.gate.unlock")
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 function AdminMembers({
   me,
@@ -1445,7 +1355,7 @@ function AdminSettings() {
 export default function AdminPage() {
   const me = useRequireAuth();
   const { t } = useTranslation();
-  const [unlocked, setUnlocked] = useState(false);
+  // لا توجد ترقية محلية. الخادم يتحقق من الدور لكل عملية إدارية.
 
   if (!me) return null;
 
@@ -1459,8 +1369,8 @@ export default function AdminPage() {
         subtitle={t("admin.subtitle")}
       />
       <div className="px-6 lg:px-10 py-8 max-w-5xl mx-auto">
-        {!isAdminAlready && !unlocked ? (
-          <PasswordGate onSuccess={() => setUnlocked(true)} />
+        {!isAdminAlready ? (
+          <p role="alert">{t("admin.gate.title")}</p>
         ) : (
           <Tabs defaultValue="members">
             <TabsList className="mb-6 flex-wrap h-auto gap-1">

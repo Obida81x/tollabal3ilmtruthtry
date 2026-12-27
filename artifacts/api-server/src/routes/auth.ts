@@ -1,63 +1,28 @@
 import { Router, type IRouter } from "express";
-import crypto from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import {
-  db,
-  usersTable,
-  userTokensTable,
-  passwordResetsTable,
-  emailChangesTable,
-} from "@workspace/db";
+
+import { and, eq } from "drizzle-orm";
+import { db, usersTable, userTokensTable } from "@workspace/db";
 import {
   RegisterBody,
   LoginBody,
   ForgotPasswordBody,
   ResetPasswordBody,
 } from "@workspace/api-zod";
-import { hashPassword, verifyPassword, generateToken, hashToken, getUserId } from "../lib/auth";
+import {
+  hashPassword,
+  verifyPassword,
+  requireUser,
+  getUserId,
+} from "../lib/auth";
 import { serializeOwnUser } from "../lib/serializers";
-import { sendEmail, isEmailConfigured } from "../lib/email";
+import { isEmailConfigured } from "../lib/email";
 import { lockEmail, emailChangeRouter } from "./email-change";
 
-const TOKEN_TTL_DAYS = 90;
-
-async function createUserToken(userId: number): Promise<string> {
-  const token = generateToken();
-  const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
-  await db.insert(userTokensTable).values({ userId, tokenHash, expiresAt });
-  return token;
-}
+import { issueCode, replacePassword } from "../lib/password-codes";
+import { startSession, clearSession, revokeAll } from "../lib/sessions";
+import { allow, clearLoginAttempts, tooMany } from "../lib/limits";
 
 const router: IRouter = Router();
-
-const RESET_CODE_TTL_MINUTES = 30;
-
-function hashResetCode(code: string): string {
-  return crypto.createHash("sha256").update(code).digest("hex");
-}
-
-function generateResetCode(): string {
-  // 6-digit numeric code, e.g. "048217"
-  const n = crypto.randomInt(0, 1_000_000);
-  return n.toString().padStart(6, "0");
-}
-
-// بداية إرسال رموز كلمة المرور: نلغي السجل المحدد فقط إذا فشل الإرسال.
-async function sendPasswordCode(
-  userId: number, code: string, expiresAt: Date, to: string, subject: string, text: string,
-) {
-  const [pending] = await db.insert(passwordResetsTable)
-    .values({ userId, codeHash: hashResetCode(code), expiresAt })
-    .returning({ id: passwordResetsTable.id });
-  const result = await sendEmail({ to, subject, text });
-  if (!result.delivered) {
-    await db.update(passwordResetsTable).set({ consumedAt: new Date() })
-      .where(eq(passwordResetsTable.id, pending.id));
-  }
-  return result;
-}
-// نهاية إرسال رموز كلمة المرور
 
 router.post("/auth/register", async (req, res): Promise<void> => {
   const parsed = RegisterBody.safeParse(req.body);
@@ -71,7 +36,8 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   const normalized = username.trim().toLowerCase();
   if (!/^[a-z0-9_]+$/.test(normalized)) {
     res.status(400).json({
-      error: "Username may only contain lowercase letters, numbers, underscores",
+      error:
+        "Username may only contain lowercase letters, numbers, underscores",
     });
     return;
   }
@@ -91,20 +57,25 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   const { hash, salt } = hashPassword(password);
   const user = await db.transaction(async (tx) => {
     if (!(await lockEmail(tx, normalizedEmail))) return null;
-    const [created] = await tx.insert(usersTable).values({
-      username: normalized,
-      displayName,
-      email: normalizedEmail,
-      gender,
-      country: country ?? null,
-      bio: bio ?? null,
-      passwordHash: hash,
-      passwordSalt: salt,
-    }).returning();
+    const [created] = await tx
+      .insert(usersTable)
+      .values({
+        username: normalized,
+        displayName,
+        email: normalizedEmail,
+        gender,
+        country: country ?? null,
+        bio: bio ?? null,
+        passwordHash: hash,
+        passwordSalt: salt,
+      })
+      .returning();
     return created;
   });
   if (user === null) {
-    res.status(409).json({ error: "An account with this email already exists" });
+    res
+      .status(409)
+      .json({ error: "An account with this email already exists" });
     return;
   }
   // نهاية حجز البريد
@@ -114,62 +85,80 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     return;
   }
 
-  req.session.userId = user.id;
-  const token = await createUserToken(user.id);
+  const token = await startSession(req, user, true);
+  if (!token) {
+    res.sendStatus(401);
+    return;
+  }
   res.status(201).json({ ...serializeOwnUser(user), token });
 });
 
-router.post("/auth/login", async (req, res): Promise<void> => {
+// بداية الدخول: حد على مصدر الطلب وآخر للحساب، ورد موحد عند تعذر التحقق.
+router.post("/auth/login", async (req, res) => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request" });
     return;
   }
   const username = parsed.data.username.trim().toLowerCase();
+  if (
+    !(await allow("login-ip", req.ip ?? "unknown", 60)) ||
+    !(await allow("login", username, 5))
+  ) {
+    return tooMany(res);
+  }
   const [user] = await db
     .select()
     .from(usersTable)
     .where(eq(usersTable.username, username))
     .limit(1);
-
-  if (!user) {
+  if (
+    !user?.isActive ||
+    !verifyPassword(parsed.data.password, user.passwordHash, user.passwordSalt)
+  ) {
     res.status(401).json({ error: "Invalid username or password" });
     return;
   }
-  if (!user.isActive) {
-    res.status(403).json({ error: "This account has been deactivated." });
+  const token = await startSession(req, user, parsed.data.rememberMe);
+  if (!token) {
+    res.sendStatus(401);
     return;
   }
-  const ok = verifyPassword(parsed.data.password, user.passwordHash, user.passwordSalt);
-  if (!ok) {
-    res.status(401).json({ error: "Invalid username or password" });
-    return;
-  }
-  req.session.userId = user.id;
-  // rememberMe=false → session cookie (cleared on browser close)
-  const rememberMe = (req.body as { rememberMe?: boolean }).rememberMe;
-  if (rememberMe === false) {
-    (req.session.cookie as Record<string, unknown>).maxAge = undefined;
-    (req.session.cookie as Record<string, unknown>).expires = undefined;
-  }
-  const token = await createUserToken(user.id);
+  await clearLoginAttempts(username);
   res.json({ ...serializeOwnUser(user), token });
 });
+// نهاية الدخول
 
-router.post("/auth/logout", async (req, res): Promise<void> => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      const tokenHash = hashToken(token);
-      await db.delete(userTokensTable).where(eq(userTokensTable.tokenHash, tokenHash)).catch(() => {});
-    }
+// بداية الخروج: نحذف سجل الجهاز فقط أو كل سجلات الحساب حسب اختيار العضو.
+router.post("/auth/logout", async (req, res) => {
+  if (req.authHash && req.userId) {
+    await db
+      .delete(userTokensTable)
+      .where(
+        and(
+          eq(userTokensTable.userId, req.userId),
+          eq(userTokensTable.tokenHash, req.authHash),
+        ),
+      );
   }
-  req.session.destroy(() => {
-    res.clearCookie("sid");
-    res.status(204).end();
-  });
+  await clearSession(req, res);
+  res.status(204).end();
 });
+
+router.post("/auth/logout-all", requireUser, async (req, res) => {
+  const id = getUserId(req)!;
+  await db.transaction(async (tx) => {
+    await tx
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.id, id))
+      .for("update");
+    await revokeAll(tx, id);
+  });
+  await clearSession(req, res);
+  res.status(204).end();
+});
+// نهاية الخروج
 
 router.get("/auth/me", async (req, res): Promise<void> => {
   const userId = getUserId(req);
@@ -189,155 +178,96 @@ router.get("/auth/me", async (req, res): Promise<void> => {
   res.json({ user: serializeOwnUser(user) });
 });
 
-router.post("/auth/forgot-password", async (req, res): Promise<void> => {
+// بداية الاستعادة: لا نكشف إن كان العنوان مسجلاً أو إذا فشل التسليم.
+router.post("/auth/forgot-password", async (req, res) => {
   const parsed = ForgotPasswordBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request" });
     return;
   }
-  const normalizedEmail = parsed.data.email.trim().toLowerCase();
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.email, normalizedEmail))
-    .limit(1);
-
-  // Always respond the same to avoid leaking whether an email is registered.
-  const genericResponse = {
-    ok: true,
-    emailConfigured: isEmailConfigured(),
-  };
-
-  if (!user || !user.isActive) {
-    res.json(genericResponse);
-    return;
+  const email = parsed.data.email.trim().toLowerCase();
+  if (!(await allow("reset-ip", req.ip ?? "unknown", 30))) return tooMany(res);
+  const response = { ok: true, emailConfigured: isEmailConfigured() };
+  if (await allow("reset-email", email, 3)) {
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+    if (user?.isActive) await issueCode(user, "reset");
   }
-
-  const code = generateResetCode();
-  const expiresAt = new Date(Date.now() + RESET_CODE_TTL_MINUTES * 60_000);
-
-  const body =
-    `Assalamu alaykum ${user.displayName},\n\n` +
-    `Your password reset code for Students of Islamic Law is:\n\n` +
-    `    ${code}\n\n` +
-    `This code is valid for ${RESET_CODE_TTL_MINUTES} minutes. ` +
-    `If you did not request a reset, you may safely ignore this email.\n`;
-
-  await sendPasswordCode(user.id, code, expiresAt, normalizedEmail, "Password reset code", body);
-
-  // لا نكشف وجود الحساب أو نتيجة التسليم في رد الاستعادة.
-  res.json(genericResponse);
+  res.json(response);
 });
 
-router.post("/auth/reset-password", async (req, res): Promise<void> => {
+router.post("/auth/reset-password", async (req, res) => {
   const parsed = ResetPasswordBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request" });
     return;
   }
-  const normalizedEmail = parsed.data.email.trim().toLowerCase();
+  if (!(await allow("reset-verify-ip", req.ip ?? "unknown", 60)))
+    return tooMany(res);
+  const email = parsed.data.email.trim().toLowerCase();
   const [user] = await db
-    .select()
+    .select({ id: usersTable.id })
     .from(usersTable)
-    .where(eq(usersTable.email, normalizedEmail))
+    .where(eq(usersTable.email, email))
     .limit(1);
-  if (!user) {
-    res.status(400).json({ error: "Invalid code or email." });
-    return;
-  }
-
-  const codeHash = hashResetCode(parsed.data.code.trim());
-  const now = new Date();
-  const [resetRow] = await db
-    .select()
-    .from(passwordResetsTable)
-    .where(
-      and(
-        eq(passwordResetsTable.userId, user.id),
-        eq(passwordResetsTable.codeHash, codeHash),
-        gt(passwordResetsTable.expiresAt, now),
-        isNull(passwordResetsTable.consumedAt),
-      ),
-    )
-    .limit(1);
-
-  if (!resetRow) {
+  if (
+    !user ||
+    !(await replacePassword(
+      user.id,
+      "reset",
+      parsed.data.code.trim(),
+      parsed.data.newPassword,
+      email,
+    ))
+  ) {
     res.status(400).json({ error: "Invalid or expired code." });
     return;
   }
-
-  const { hash, salt } = hashPassword(parsed.data.newPassword);
-  await db
-    .update(usersTable)
-    .set({ passwordHash: hash, passwordSalt: salt })
-    .where(eq(usersTable.id, user.id));
-  await db
-    .update(passwordResetsTable)
-    .set({ consumedAt: now })
-    .where(eq(passwordResetsTable.id, resetRow.id));
-
-  // Sign the user in after a successful reset
-  req.session.userId = user.id;
-  const token = await createUserToken(user.id);
-  res.json({ ok: true, token });
+  // نطلب دخولاً جديداً بعد الاستعادة ولا ننشئ رمز دخول تلقائياً.
+  await clearSession(req, res);
+  res.json({ ok: true });
 });
+// نهاية الاستعادة
 
-// ─── Password Change (authenticated — sends OTP to own email) ────────────────
-
-router.post("/auth/request-password-change", async (req, res): Promise<void> => {
-  const userId = req.session.userId;
-  if (!userId) { res.status(401).json({ error: "Login required" }); return; }
-
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (!user?.email || !user.isActive) { res.status(403).json({ error: "Account not found" }); return; }
-
-  const code = generateResetCode();
-  const expiresAt = new Date(Date.now() + RESET_CODE_TTL_MINUTES * 60_000);
-
-  const body =
-    `Assalamu alaykum ${user.displayName},\n\n` +
-    `Your password change verification code is:\n\n    ${code}\n\n` +
-    `This code is valid for ${RESET_CODE_TTL_MINUTES} minutes.\n` +
-    `If you did not request this, please ignore this email.\n`;
-
-  const result = await sendPasswordCode(user.id, code, expiresAt, user.email, "Password change code", body);
-  if (!result.delivered) {
+// بداية تغيير كلمة المرور من داخل الحساب
+router.post("/auth/request-password-change", requireUser, async (req, res) => {
+  const id = getUserId(req)!;
+  if (!(await allow("change-password", String(id), 3))) return tooMany(res);
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, id))
+    .limit(1);
+  if (!user || !(await issueCode(user, "change"))) {
     res.status(503).json({ error: "Email delivery unavailable." });
     return;
   }
-
-  res.json({ ok: true, emailConfigured: isEmailConfigured() });
+  res.json({ ok: true, emailConfigured: true });
 });
 
-router.post("/auth/confirm-password-change", async (req, res): Promise<void> => {
-  const userId = req.session.userId;
-  if (!userId) { res.status(401).json({ error: "Login required" }); return; }
-
+router.post("/auth/confirm-password-change", requireUser, async (req, res) => {
   const { code, newPassword } = req.body ?? {};
-  if (typeof code !== "string" || !code.trim()) { res.status(400).json({ error: "code is required" }); return; }
-  if (typeof newPassword !== "string" || newPassword.length < 8) { res.status(400).json({ error: "newPassword must be at least 8 characters" }); return; }
-
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  if (!user) { res.status(404).json({ error: "Account not found" }); return; }
-
-  const codeHash = hashResetCode(code.trim());
-  const now = new Date();
-  const [resetRow] = await db
-    .select()
-    .from(passwordResetsTable)
-    .where(and(eq(passwordResetsTable.userId, userId), eq(passwordResetsTable.codeHash, codeHash), gt(passwordResetsTable.expiresAt, now), isNull(passwordResetsTable.consumedAt)))
-    .limit(1);
-
-  if (!resetRow) { res.status(400).json({ error: "Invalid or expired code." }); return; }
-
-  const { hash, salt } = hashPassword(newPassword);
-  await db.update(usersTable).set({ passwordHash: hash, passwordSalt: salt }).where(eq(usersTable.id, userId));
-  await db.update(passwordResetsTable).set({ consumedAt: now }).where(eq(passwordResetsTable.id, resetRow.id));
-
+  if (
+    typeof code !== "string" ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 8 ||
+    !(await replacePassword(
+      getUserId(req)!,
+      "change",
+      code.trim(),
+      newPassword,
+    ))
+  ) {
+    res.status(400).json({ error: "Invalid password or expired code." });
+    return;
+  }
+  await clearSession(req, res);
   res.json({ ok: true });
 });
+// نهاية تغيير كلمة المرور
 
-// بداية مسار تغيير البريد الموحّد ونهايته داخل الملف المخصص له.
 router.use(emailChangeRouter);
-
 export default router;

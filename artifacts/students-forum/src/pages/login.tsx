@@ -1,3 +1,4 @@
+import { replaceLocalToken } from "@/lib/auth";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -38,20 +39,14 @@ export default function LoginPage() {
     login.mutate(
       { data: { username: username.trim(), password, rememberMe } },
       {
-        onSuccess: (data) => {
-          const token = (data as { token?: string }).token;
-          if (token) {
-            if (rememberMe) {
-              localStorage.setItem("auth_token", token);
-            } else {
-              sessionStorage.setItem("auth_token", token);
-            }
-          }
-          queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
+        onSuccess: async (data) => {
+          replaceLocalToken((data as { token?: string }).token, rememberMe);
+          queryClient.removeQueries({ type: "inactive" });
+          await queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
           setLocation("/home");
         },
         onError: (err) => {
-          setError(err instanceof Error ? err.message : t("login.failed"));
+          setError(err && typeof err === "object" && "status" in err && err.status === 429 ? t("security.limited") : t("login.failed"));
         },
       },
     );

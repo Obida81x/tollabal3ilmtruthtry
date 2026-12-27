@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { build } from "esbuild";
 import express from "express";
+import session from "express-session";
+import { readFile } from "node:fs/promises";
 import nodemailer from "nodemailer";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
@@ -35,6 +37,9 @@ const bundle = await build({
     contents: `
     export {default as auth} from './src/routes/auth';
     export {default as users} from './src/routes/users';
+    export {default as admin} from './src/routes/admin';
+    export {default as applications} from './src/routes/admin-applications';
+    export {identify} from './src/lib/sessions';
     export {logger} from './src/lib/logger';
   `,
     resolveDir: process.cwd(),
@@ -74,19 +79,28 @@ new Function("module", "require", bundle.outputFiles[0].text)(
   fixture,
   testRequire,
 );
-const { users, auth, logger } = fixture.exports;
+const { users, auth, admin, applications, identify, logger } = fixture.exports;
 delete globalThis.testDatabase;
 // نهاية التجهيز المعزول
 
 test("خصوصية الحساب والتحقق من البريد", async (t) => {
   const app = express();
   app.use(express.json());
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET,
+      resave: false,
+      saveUninitialized: false,
+      store: new session.MemoryStore(),
+    }),
+  );
+  app.use(identify);
+  // الاختبارات القديمة تحدد المستخدم مباشرة. اختبارات الجلسات أدناه لا ترسل هذا الحقل.
   app.use((req, _res, next) => {
-    req.session = {};
     if (req.headers.testuser) req.userId = Number(req.headers.testuser);
     next();
   });
-  app.use(auth, users);
+  app.use(auth, users, admin, applications);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -98,6 +112,9 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
       gender text, country text, bio text, avatar_url text, is_admin boolean default false,
       is_main_admin boolean default false, is_mufti boolean default false, is_active boolean default true,
       password_hash text, password_salt text, created_at timestamptz default now());
+    CREATE TABLE admin_applications(id serial PRIMARY KEY, user_id int, full_name text, age int,
+      contact_email text, notes text, reasons text, status text default 'pending', reviewed_by_id int,
+      reviewed_at timestamp, created_at timestamp default now());
     CREATE TABLE user_tokens(id serial PRIMARY KEY, user_id int, token_hash text, expires_at timestamptz,
       created_at timestamptz default now());
     CREATE TABLE email_changes(id serial PRIMARY KEY, user_id int, new_email text, code_hash varchar(64),
@@ -105,6 +122,12 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     CREATE TABLE password_resets(id serial PRIMARY KEY, user_id int, code_hash text, expires_at timestamptz,
       consumed_at timestamptz, created_at timestamptz default now());
   `);
+  const migration = await readFile(
+    "../../lib/db/migrations/account-security.sql",
+    "utf8",
+  );
+  await pg.exec(migration);
+  await pg.exec(migration);
   const call = async (path, body, id = 1, method = body ? "POST" : "GET") => {
     const res = await fetch(
       `http://127.0.0.1:${server.address().port}${path}`,
@@ -298,4 +321,264 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal(await ownEmail(), target);
   });
   // نهاية اختبارات التحقق
+
+  // بداية اختبارات الجلسات: طلبات حقيقية إلى خادم محلي، بلا هوية محقونة.
+  const http = async (
+    path,
+    body,
+    headers = {},
+    method = body ? "POST" : "GET",
+  ) => {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}${path}`,
+      {
+        method,
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      },
+    );
+    const cookie = response.headers.get("set-cookie")?.split(";")[0];
+    const data = response.headers.get("content-type")?.includes("json")
+      ? await response.json()
+      : null;
+    return { status: response.status, data, cookie };
+  };
+  const login = async (secret = password, name = "student") => {
+    const result = await http("/auth/login", {
+      username: name,
+      password: secret,
+    });
+    assert.equal(result.status, 200);
+    assert.ok(result.cookie && result.data.token);
+    return {
+      cookie: { cookie: result.cookie },
+      bearer: { authorization: "Bearer " + result.data.token },
+    };
+  };
+  const member = async (headers) =>
+    (await http("/users", undefined, headers)).status;
+  const lastCode = () => mail.at(-1).text.match(/[0-9]{6}/)[0];
+
+  await t.test("خمس محاولات دخول فاشلة ثم انتظار وانتهاء المهلة", async () => {
+    const wrong = { username: "STUDENT", password: "incorrect" };
+    for (let i = 0; i < 5; i++)
+      assert.equal((await http("/auth/login", wrong)).status, 401);
+    assert.equal(
+      (await http("/auth/login", { username: "student", password })).status,
+      429,
+    );
+    await pg.exec(
+      "UPDATE auth_limits SET expires_at=now()-interval '1 minute'",
+    );
+    assert.equal(await member((await login()).cookie), 200);
+  });
+  await t.test(
+    "الخروج من جهاز واحد يبقي الجلسة الثانية والخروج الشامل يلغيها",
+    async () => {
+      const a = await login(),
+        b = await login();
+      assert.equal(await member(a.bearer), 200);
+      assert.equal(
+        await member({ ...a.cookie, authorization: "Bearer invalid" }),
+        401,
+      );
+      assert.equal((await http("/auth/logout", {}, a.cookie)).status, 204);
+      assert.equal(await member(a.bearer), 401);
+      assert.equal(await member(b.cookie), 200);
+      assert.equal((await http("/auth/logout-all", {})).status, 401);
+      assert.equal((await http("/auth/logout-all", {}, b.bearer)).status, 204);
+      assert.equal(await member(b.cookie), 401);
+      assert.equal(await member(b.bearer), 401);
+    },
+  );
+  await t.test("لا يمكن لعضو منح نفسه صلاحية إدارة أو تعطيل آخر", async () => {
+    const a = await login();
+    assert.equal((await http("/admin/login", {}, a.bearer)).status, 404);
+    assert.equal(
+      (await http("/admin/users/2/admin", { value: true }, a.bearer)).status,
+      403,
+    );
+    assert.equal(
+      (await http("/admin/users/2/active", { value: false }, a.cookie)).status,
+      403,
+    );
+  });
+  await t.test("تعطيل العضو يلغي الجلسات حتى بعد إعادة التفعيل", async () => {
+    await pg.exec(
+      "UPDATE users SET is_admin=true, is_main_admin=true WHERE id=2",
+    );
+    const owner = await login(password, "other"),
+      a = await login();
+    const active = (value) =>
+      http("/admin/users/1/active", { value }, owner.bearer);
+    assert.equal((await active(false)).status, 200);
+    assert.equal(await member(a.cookie), 401);
+    assert.equal(await member(a.bearer), 401);
+    assert.equal(
+      (await http("/auth/login", { username: "student", password })).status,
+      401,
+    );
+    assert.equal((await active(true)).status, 200);
+    assert.equal(await member(a.bearer), 401);
+    assert.equal(await member(owner.bearer), 200);
+  });
+  await t.test(
+    "تغيير الدور الإداري يتطلب دخولاً جديداً ولا يتيح تعديل المشرف الرئيسي",
+    async () => {
+      const owner = await login(password, "other"),
+        a = await login();
+      const role = (value) =>
+        http("/admin/users/1/admin", { value }, owner.bearer);
+      assert.equal((await role(true)).status, 200);
+      assert.equal(await member(a.bearer), 401);
+      const staff = await login();
+      assert.equal(
+        (await http("/admin/users/2/active", { value: false }, staff.bearer))
+          .status,
+        400,
+      );
+      assert.equal(
+        (await http("/admin/users/2/admin", { value: false }, staff.bearer))
+          .status,
+        403,
+      );
+      assert.equal((await role(false)).status, 200);
+      assert.equal(await member(staff.cookie), 401);
+    },
+  );
+  await t.test("إبطال رمزي البريد بعد خمس محاولات خاطئة", async () => {
+    await expireDelay();
+    const a = await login();
+    assert.equal(
+      (await http(request, { ...change, newEmail: old }, a.bearer)).status,
+      200,
+    );
+    const pair = codes();
+    for (let i = 0; i < 5; i++)
+      assert.equal(
+        (await http(confirm, { ...pair, code: pair.newCode }, a.bearer)).status,
+        400,
+      );
+    assert.equal((await http(confirm, pair, a.cookie)).status, 400);
+    assert.equal(await ownEmail(), target);
+  });
+  const reset = (code, newPassword) =>
+    http("/auth/reset-password", { email: target, code, newPassword });
+  await t.test(
+    "سقف المحاولات يلغي رمز الاستعادة ولا يغير كلمة المرور",
+    async () => {
+      await http("/auth/forgot-password", { email: target });
+      const code = lastCode(),
+        wrong = code === "100000" ? "200000" : "100000";
+      for (let i = 0; i < 5; i++)
+        assert.equal((await reset(wrong, randomUUID())).status, 400);
+      assert.equal((await reset(code, randomUUID())).status, 400);
+      await login();
+    },
+  );
+  const changed = randomUUID();
+  await t.test(
+    "الاستعادة المتزامنة تنجح مرة واحدة وتلغي كل الجلسات",
+    async () => {
+      const a = await login(),
+        b = await login();
+      await http("/auth/forgot-password", { email: target });
+      const code = lastCode();
+      const results = await Promise.all([
+        reset(code, changed),
+        reset(code, changed),
+      ]);
+      assert.deepEqual(results.map((x) => x.status).sort(), [200, 400]);
+      assert.ok(results.every((x) => !x.data.token));
+      assert.equal(await member(a.cookie), 401);
+      assert.equal(await member(b.bearer), 401);
+      assert.equal(
+        (await http("/auth/login", { username: "student", password })).status,
+        401,
+      );
+      await login(changed);
+    },
+  );
+  await t.test(
+    "رمز التغيير مختلف الغرض عن الاستعادة وينهي جلسات الأجهزة",
+    async () => {
+      const a = await login(changed),
+        b = await login(changed);
+      assert.equal(
+        (await http("/auth/request-password-change", {}, a.bearer)).status,
+        200,
+      );
+      const code = lastCode(),
+        newPassword = randomUUID();
+      assert.equal((await reset(code, newPassword)).status, 400);
+      assert.equal(
+        (
+          await http(
+            "/auth/confirm-password-change",
+            { code, newPassword },
+            a.cookie,
+          )
+        ).status,
+        200,
+      );
+      assert.equal(await member(b.bearer), 401);
+      assert.equal(await member(a.cookie), 401);
+      await login(newPassword);
+    },
+  );
+  await t.test(
+    "انتهاء مدة الرمز يمنع استخدام ملف الارتباط والرمز معاً",
+    async () => {
+      const a = await login(password, "other");
+      await pg.exec(
+        "UPDATE user_tokens SET expires_at=now()-interval '1 minute' WHERE user_id=2",
+      );
+      assert.equal(await member(a.cookie), 401);
+      assert.equal(await member(a.bearer), 401);
+    },
+  );
+  await t.test("قرار التعيين للمشرف الرئيسي وحده ولا يتكرر", async () => {
+    const owner = await login(password, "other");
+    const applicant = await http("/auth/register", {
+      ...account,
+      username: "applicant",
+      email: "applicant@example.test",
+    });
+    const headers = { authorization: "Bearer " + applicant.data.token };
+    await pg.query(
+      "INSERT INTO admin_applications(user_id,full_name,contact_email) VALUES ($1,$2,$3)",
+      [applicant.data.id, "Applicant", "applicant@example.test"],
+    );
+    const decide = (authHeaders) =>
+      http(
+        "/admin-applications/1",
+        { status: "approved" },
+        authHeaders,
+        "PATCH",
+      );
+    assert.equal((await decide(headers)).status, 403);
+    assert.equal((await decide(owner.bearer)).status, 200);
+    assert.equal(await member(headers), 401);
+    assert.equal((await decide(owner.cookie)).status, 409);
+    const staff = await login(password, "applicant");
+    assert.equal(
+      (await http("/admin/users", undefined, staff.cookie)).status,
+      200,
+    );
+  });
+  await t.test(
+    "حد طلبات الاستعادة يحافظ على استجابة موحدة ولا يرسل رسالة رابعة",
+    async () => {
+      const before = mail.length;
+      const outcomes = [];
+      for (let i = 0; i < 4; i++)
+        outcomes.push(
+          (await http("/auth/forgot-password", { email: "other@example.test" }))
+            .data,
+        );
+      assert.equal(mail.length - before, 3);
+      assert.deepEqual(outcomes[0], outcomes[3]);
+    },
+  );
+  // نهاية اختبارات الجلسات
 });
