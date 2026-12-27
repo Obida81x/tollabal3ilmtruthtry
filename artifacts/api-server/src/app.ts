@@ -1,5 +1,6 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
-import cors from "cors";
+import { originPolicy } from "./lib/origins";
+import { pool } from "@workspace/db";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import helmet from "helmet";
@@ -43,10 +44,13 @@ app.use(
   }),
 );
 
-app.use(cors({ 
-  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.replace(/\/$/, '') : true, 
-  credentials: true 
-}));app.use(express.json());
+// بداية حماية الطلبات: نتحقق من المصدر قبل قراءة البيانات ولا نخزّن ردود الحسابات.
+app.use(originPolicy());
+app.use("/api", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 const sessionSecret = process.env.SESSION_SECRET;
@@ -62,7 +66,9 @@ app.use(
     resave: false,
     saveUninitialized: false,
     store: new PgSession({
-      conString: process.env.DATABASE_URL,
+      // تستخدم الجلسات اتصال PostgreSQL نفسه وسياسة الشهادة نفسها.
+      pool,
+      errorLog: () => logger.error("Session store operation failed"),
       tableName: "session",
       createTableIfMissing: false,
     }),
@@ -79,6 +85,7 @@ app.use(
 app.use(identify);
 
 app.use("/api", router);
+// نهاية حماية الطلبات
 
 // بداية معالجة الأخطاء: قد تتضمن أخطاء قاعدة البيانات نص الاستعلام ومدخلاته.
 app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {

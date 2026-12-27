@@ -26,7 +26,7 @@ import { MessageCircleQuestion, CheckCircle2, Clock, Eye, AlertCircle, Send } fr
 import { useSEO } from "@/hooks/use-seo";
 import { useTranslation } from "@/lib/i18n";
 import { timeAgo } from "@/lib/utils";
-import { apiClient } from "@workspace/api-client-react";
+// بداية حالات الفتوى: السؤال المحال ينتظر إجابة مثل السؤال الجديد.
 
 const STATUS_META: Record<string, { label: string; icon: React.ElementType; variant: "default" | "secondary" | "outline" | "destructive" }> = {
   pending: { label: "fatawa.status.pending", icon: Clock, variant: "secondary" },
@@ -35,6 +35,8 @@ const STATUS_META: Record<string, { label: string; icon: React.ElementType; vari
   published: { label: "fatawa.status.answered", icon: CheckCircle2, variant: "default" },
   closed: { label: "fatawa.status.closed", icon: CheckCircle2, variant: "destructive" },
 };
+
+// نهاية حالات الفتوى
 
 export default function FatawaPage() {
   const user = useRequireAuth();

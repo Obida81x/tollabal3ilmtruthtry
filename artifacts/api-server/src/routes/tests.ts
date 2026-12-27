@@ -96,7 +96,7 @@ router.post("/tests", requireUser, async (req, res): Promise<void> => {
   }
   const parsed = CreateTestBodySchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const { title, description, level, subject, questions } = parsed.data;
@@ -167,7 +167,7 @@ router.get("/tests/leaderboard", async (_req, res): Promise<void> => {
 router.get("/tests/:id", async (req, res): Promise<void> => {
   const parsed = GetTestParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const [test] = await db
@@ -206,12 +206,12 @@ router.post(
   async (req, res): Promise<void> => {
     const params = SubmitTestAttemptParams.safeParse(req.params);
     if (!params.success) {
-      res.status(400).json({ error: params.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const body = SubmitTestAttemptBody.safeParse(req.body);
     if (!body.success) {
-      res.status(400).json({ error: body.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const userId = getUserId(req);

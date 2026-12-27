@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";
 
-const { Pool } = pg;
+import { databaseConfig } from "./connection";
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -10,10 +10,7 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV !== "development" ? { rejectUnauthorized: false } : false,
-});
+export const pool = new pg.Pool(databaseConfig(process.env.DATABASE_URL));
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";

@@ -1058,14 +1058,14 @@ export const AdminDeleteBookParams = zod.object({
  */
 export const ListFatawaResponseItem = zod.object({
   "id": zod.number(),
-  "userId": zod.number(),
+  "userId": zod.number().nullable(),
   "muftiId": zod.number().nullish(),
   "questionText": zod.string(),
   "category": zod.string(),
   "isAnonymous": zod.boolean(),
   "answerText": zod.string().nullish(),
   "answerAudioUrl": zod.string().nullish(),
-  "status": zod.enum(['pending', 'answered', 'published']),
+  "status": zod.enum(['pending', 'assigned', 'answered', 'published']),
   "askerName": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "answeredAt": zod.coerce.date().nullish()
@@ -1122,14 +1122,14 @@ export const GetFatwaParams = zod.object({
 
 export const GetFatwaResponse = zod.object({
   "id": zod.number(),
-  "userId": zod.number(),
+  "userId": zod.number().nullable(),
   "muftiId": zod.number().nullish(),
   "questionText": zod.string(),
   "category": zod.string(),
   "isAnonymous": zod.boolean(),
   "answerText": zod.string().nullish(),
   "answerAudioUrl": zod.string().nullish(),
-  "status": zod.enum(['pending', 'answered', 'published']),
+  "status": zod.enum(['pending', 'assigned', 'answered', 'published']),
   "askerName": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "answeredAt": zod.coerce.date().nullish()
@@ -1154,14 +1154,14 @@ export const AnswerFatwaBody = zod.object({
 
 export const AnswerFatwaResponse = zod.object({
   "id": zod.number(),
-  "userId": zod.number(),
+  "userId": zod.number().nullable(),
   "muftiId": zod.number().nullish(),
   "questionText": zod.string(),
   "category": zod.string(),
   "isAnonymous": zod.boolean(),
   "answerText": zod.string().nullish(),
   "answerAudioUrl": zod.string().nullish(),
-  "status": zod.enum(['pending', 'answered', 'published']),
+  "status": zod.enum(['pending', 'assigned', 'answered', 'published']),
   "askerName": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "answeredAt": zod.coerce.date().nullish()
@@ -1177,14 +1177,14 @@ export const PublishFatwaParams = zod.object({
 
 export const PublishFatwaResponse = zod.object({
   "id": zod.number(),
-  "userId": zod.number(),
+  "userId": zod.number().nullable(),
   "muftiId": zod.number().nullish(),
   "questionText": zod.string(),
   "category": zod.string(),
   "isAnonymous": zod.boolean(),
   "answerText": zod.string().nullish(),
   "answerAudioUrl": zod.string().nullish(),
-  "status": zod.enum(['pending', 'answered', 'published']),
+  "status": zod.enum(['pending', 'assigned', 'answered', 'published']),
   "askerName": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "answeredAt": zod.coerce.date().nullish()
@@ -1256,14 +1256,14 @@ export const AdminRevokeMuftiParams = zod.object({
  */
 export const AdminListFatawaResponseItem = zod.object({
   "id": zod.number(),
-  "userId": zod.number(),
+  "userId": zod.number().nullable(),
   "muftiId": zod.number().nullish(),
   "questionText": zod.string(),
   "category": zod.string(),
   "isAnonymous": zod.boolean(),
   "answerText": zod.string().nullish(),
   "answerAudioUrl": zod.string().nullish(),
-  "status": zod.enum(['pending', 'answered', 'published']),
+  "status": zod.enum(['pending', 'assigned', 'answered', 'published']),
   "askerName": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "answeredAt": zod.coerce.date().nullish()

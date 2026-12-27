@@ -610,6 +610,7 @@ export type FatwaStatus = typeof FatwaStatus[keyof typeof FatwaStatus];
 
 
 export const FatwaStatus = {
+  assigned: 'assigned',
   pending: 'pending',
   answered: 'answered',
   published: 'published',
@@ -617,7 +618,7 @@ export const FatwaStatus = {
 
 export interface Fatwa {
   id: number;
-  userId: number;
+  userId: number | null;
   /** @nullable */
   muftiId?: number | null;
   questionText: string;

@@ -1859,7 +1859,7 @@ components:
       required: [id, userId, questionText, category, isAnonymous, status, createdAt]
       properties:
         id: { type: integer }
-        userId: { type: integer }
+        userId: { type: ["integer", "null"] }
         muftiId:
           type: ["integer", "null"]
         questionText: { type: string }
@@ -1871,7 +1871,7 @@ components:
           type: ["string", "null"]
         status:
           type: string
-          enum: [pending, answered, published]
+          enum: [pending, assigned, answered, published]
         askerName:
           type: ["string", "null"]
         createdAt: { type: string, format: date-time }

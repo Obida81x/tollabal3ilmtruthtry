@@ -90,7 +90,7 @@ router.post("/chat/groups", requireUser, async (req, res): Promise<void> => {
 
   const parsed = CreateChatGroupBodySchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
 
@@ -115,7 +115,7 @@ router.post("/chat/groups", requireUser, async (req, res): Promise<void> => {
 router.get("/chat/groups/:id", async (req, res): Promise<void> => {
   const parsed = GetChatGroupParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const [group] = await db
@@ -141,7 +141,7 @@ router.get(
   async (req, res): Promise<void> => {
     const parsed = ListChatMessagesParams.safeParse(req.params);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const [group] = await db
@@ -187,12 +187,12 @@ router.post(
   async (req, res): Promise<void> => {
     const params = PostChatMessageParams.safeParse(req.params);
     if (!params.success) {
-      res.status(400).json({ error: params.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const body = PostChatMessageBody.safeParse(req.body);
     if (!body.success) {
-      res.status(400).json({ error: body.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const userId = getUserId(req);

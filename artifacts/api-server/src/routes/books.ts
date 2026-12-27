@@ -45,7 +45,7 @@ async function loadAdmin(req: Parameters<typeof requireUser>[0]) {
 router.get("/books", async (req, res): Promise<void> => {
   const parsed = ListBooksQueryParams.safeParse(req.query);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const rows = await db
@@ -63,7 +63,7 @@ router.get("/books", async (req, res): Promise<void> => {
 router.get("/books/:id", async (req, res): Promise<void> => {
   const parsed = GetBookParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const [row] = await db
@@ -89,7 +89,7 @@ router.post(
     }
     const parsed = AdminCreateBookBody.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     if (!HTTP_URL_RE.test(parsed.data.fileUrl)) {

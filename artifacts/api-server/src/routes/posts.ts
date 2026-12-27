@@ -99,7 +99,7 @@ router.get("/posts", async (req, res): Promise<void> => {
 router.get("/posts/:id", async (req, res): Promise<void> => {
   const parsed = GetPostParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const [post] = await fetchPostsWithMeta([parsed.data.id], getUserId(req));
@@ -113,7 +113,7 @@ router.get("/posts/:id", async (req, res): Promise<void> => {
 router.post("/posts", requireUser, async (req, res): Promise<void> => {
   const parsed = CreatePostBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const userId = getUserId(req);
@@ -157,7 +157,7 @@ router.post(
   async (req, res): Promise<void> => {
     const parsed = TogglePostLikeParams.safeParse(req.params);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const userId = getUserId(req);
@@ -204,7 +204,7 @@ router.post(
 router.get("/posts/:id/comments", async (req, res): Promise<void> => {
   const parsed = ListPostCommentsParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
 
@@ -236,12 +236,12 @@ router.post(
   async (req, res): Promise<void> => {
     const paramsParsed = CreatePostCommentParams.safeParse(req.params);
     if (!paramsParsed.success) {
-      res.status(400).json({ error: paramsParsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const bodyParsed = CreatePostCommentBody.safeParse(req.body);
     if (!bodyParsed.success) {
-      res.status(400).json({ error: bodyParsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const userId = getUserId(req);

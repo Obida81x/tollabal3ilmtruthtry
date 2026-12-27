@@ -8,29 +8,9 @@ import {
   muftiAssignmentsTable,
 } from "@workspace/db";
 import { requireUser, getUserId } from "../lib/auth";
-import { serializeUser } from "../lib/serializers";
+import { serializeFatwa } from "../lib/serializers";
 
 const router: IRouter = Router();
-
-function serializeFatwa(
-  f: typeof fatawaTable.$inferSelect,
-  askerName: string | null,
-) {
-  return {
-    id: f.id,
-    userId: f.userId,
-    muftiId: f.muftiId,
-    questionText: f.questionText,
-    category: f.category,
-    isAnonymous: f.isAnonymous,
-    answerText: f.answerText,
-    answerAudioUrl: f.answerAudioUrl,
-    status: f.status,
-    askerName,
-    createdAt: f.createdAt,
-    answeredAt: f.answeredAt,
-  };
-}
 
 async function getActiveMufti(): Promise<number | null> {
   const [a] = await db

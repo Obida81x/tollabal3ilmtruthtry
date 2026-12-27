@@ -50,7 +50,7 @@ async function loadAdmin(req: Parameters<typeof requireUser>[0]) {
 router.get("/meetings", async (req, res): Promise<void> => {
   const parsed = ListMeetingsQueryParams.safeParse(req.query);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const { kind } = parsed.data;
@@ -65,7 +65,7 @@ router.get("/meetings", async (req, res): Promise<void> => {
 router.post("/meetings", requireUser, async (req, res): Promise<void> => {
   const parsed = CreateMeetingBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const userId = getUserId(req);
@@ -120,7 +120,7 @@ router.get("/meetings/upcoming", async (_req, res): Promise<void> => {
 router.get("/meetings/:id", async (req, res): Promise<void> => {
   const parsed = GetMeetingParams.safeParse(req.params);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Invalid request data." });
     return;
   }
   const [row] = await db
@@ -146,7 +146,7 @@ router.post(
     }
     const parsed = AdminCreateMeetingBody.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     if (parsed.data.kind === "live") {

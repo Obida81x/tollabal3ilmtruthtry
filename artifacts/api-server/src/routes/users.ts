@@ -17,7 +17,7 @@ router.get(
   async (req, res): Promise<void> => {
     const parsed = ListUsersQueryParams.safeParse(req.query);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const { gender } = parsed.data;
@@ -47,7 +47,7 @@ router.patch(
     // نهاية حماية البريد
     const parsed = UpdateMyProfileBody.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const update: Partial<typeof usersTable.$inferInsert> = {};
@@ -95,7 +95,7 @@ router.get(
   async (req, res): Promise<void> => {
     const parsed = GetUserParams.safeParse(req.params);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.message });
+      res.status(400).json({ error: "Invalid request data." });
       return;
     }
     const [user] = await db

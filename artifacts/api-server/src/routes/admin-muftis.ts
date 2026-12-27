@@ -7,7 +7,7 @@ import {
   fatawaTable,
 } from "@workspace/db";
 import { requireUser, getUserId } from "../lib/auth";
-import { serializeUser } from "../lib/serializers";
+import { serializeUser, serializeFatwa } from "../lib/serializers";
 
 const router: IRouter = Router();
 
@@ -170,22 +170,7 @@ router.get(
       .orderBy(fatawaTable.createdAt)
       .limit(500);
 
-    res.json(
-      rows.map((f) => ({
-        id: f.id,
-        userId: f.userId,
-        muftiId: f.muftiId,
-        questionText: f.questionText,
-        category: f.category,
-        isAnonymous: f.isAnonymous,
-        answerText: f.answerText,
-        answerAudioUrl: f.answerAudioUrl,
-        status: f.status,
-        askerName: null,
-        createdAt: f.createdAt,
-        answeredAt: f.answeredAt,
-      })),
-    );
+    res.json(rows.map((f) => serializeFatwa(f)));
   },
 );
 
