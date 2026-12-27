@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ne, asc } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import {
   ListUsersQueryParams,
@@ -7,7 +7,7 @@ import {
   UpdateMyProfileBody,
 } from "@workspace/api-zod";
 import { requireUser, getUserId } from "../lib/auth";
-import { serializeUser } from "../lib/serializers";
+import { serializeOwnUser, serializeUser } from "../lib/serializers";
 
 const router: IRouter = Router();
 
@@ -39,6 +39,12 @@ router.patch(
       res.status(401).json({ error: "Authentication required" });
       return;
     }
+    // بداية الفصل بين تعديل الملف وتغيير البريد: نرفض الطلب قبل حفظ أي حقل.
+    if (Object.hasOwn(req.body ?? {}, "email")) {
+      res.status(400).json({ error: "Use the verified email change flow." });
+      return;
+    }
+    // نهاية حماية البريد
     const parsed = UpdateMyProfileBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.message });
@@ -57,21 +63,6 @@ router.patch(
     if (parsed.data.avatarUrl !== undefined) {
       update.avatarUrl = parsed.data.avatarUrl ?? null;
     }
-    if (parsed.data.email !== undefined) {
-      const newEmail = parsed.data.email.trim().toLowerCase();
-      const existing = await db
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(eq(usersTable.email, newEmail))
-        .limit(1);
-      if (existing.length > 0 && existing[0]!.id !== userId) {
-        res
-          .status(409)
-          .json({ error: "Another account is already using this email." });
-        return;
-      }
-      update.email = newEmail;
-    }
     if (Object.keys(update).length === 0) {
       const [u] = await db
         .select()
@@ -82,7 +73,7 @@ router.patch(
         res.status(404).json({ error: "User not found" });
         return;
       }
-      res.json(serializeUser(u));
+      res.json(serializeOwnUser(u));
       return;
     }
     const [updated] = await db
@@ -94,8 +85,7 @@ router.patch(
       res.status(404).json({ error: "User not found" });
       return;
     }
-    res.json(serializeUser(updated));
-    void ne;
+    res.json(serializeOwnUser(updated));
   },
 );
 

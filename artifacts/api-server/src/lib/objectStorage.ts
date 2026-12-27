@@ -46,8 +46,6 @@ export async function uploadBuffer(
     .update(`timestamp=${timestamp}${apiSecret}`)
     .digest("hex");
 
-  console.log(`[Cloudinary] Uploading ${resourceType}, size=${buffer.length} bytes, type=${contentType}`);
-
   // Cloudinary upload endpoint requires multipart/form-data (not JSON)
   const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
 
@@ -64,18 +62,16 @@ export async function uploadBuffer(
     body: form,
   });
 
+  // بداية معالجة الفشل: قد يحتوي رد المزود على رابط خاص أو بيانات توقيع.
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error(`[Cloudinary] Upload failed (${response.status}): ${detail}`);
-    throw new Error(`Cloudinary upload failed (${response.status}): ${detail}`);
+    throw new Error(`Cloudinary upload failed (${response.status})`);
   }
 
+  // نهاية معالجة الفشل
   const data = (await response.json()) as {
     secure_url: string;
     public_id: string;
   };
-
-  console.log(`[Cloudinary] Upload success: ${data.secure_url}`);
 
   const ext = path.extname(originalName).slice(0, 8) || "";
   const id = crypto.randomUUID();

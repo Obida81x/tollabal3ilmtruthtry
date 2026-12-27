@@ -156,13 +156,11 @@ export const ListUsersResponse = zod.array(ListUsersResponseItem)
 export const updateMyProfileBodyDisplayNameMin = 2;
 export const updateMyProfileBodyDisplayNameMax = 60;
 
-export const updateMyProfileBodyEmailMax = 254;
 
 
 
 export const UpdateMyProfileBody = zod.object({
   "displayName": zod.string().min(updateMyProfileBodyDisplayNameMin).max(updateMyProfileBodyDisplayNameMax).optional(),
-  "email": zod.string().email().max(updateMyProfileBodyEmailMax).optional(),
   "country": zod.string().nullish(),
   "bio": zod.string().nullish(),
   "avatarUrl": zod.string().nullish()

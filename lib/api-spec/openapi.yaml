@@ -1413,10 +1413,6 @@ components:
           type: string
           minLength: 2
           maxLength: 60
-        email:
-          type: string
-          format: email
-          maxLength: 254
         country:
           type: ["string", "null"]
         bio:

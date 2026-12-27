@@ -9,6 +9,8 @@ import { useLocation } from "wouter";
 type CurrentUser = {
   id: number;
   username: string;
+  // البريد متاح فقط من استجابة الحساب الحالي.
+  email?: string | null;
   displayName: string;
   gender: "male" | "female";
   country?: string | null;

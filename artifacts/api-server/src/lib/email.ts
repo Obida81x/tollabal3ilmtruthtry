@@ -26,14 +26,9 @@ export async function sendEmail(input: SendEmailInput): Promise<{
   const transporter = createTransporter();
   const from = process.env.GMAIL_USER;
 
-  console.log(`[Email] Sending to=${input.to}, subject="${input.subject}", configured=${!!transporter}`);
-
+  // بداية الإرسال: لا نسجل المستلم أو العنوان أو محتوى الرسالة أو رد المزود.
   if (!transporter || !from) {
-    console.warn(`[Email] NOT DELIVERED: GMAIL_USER or GMAIL_APP_PASSWORD not set`);
-    logger.warn(
-      { to: input.to, subject: input.subject },
-      "Email not delivered: Gmail credentials not configured.",
-    );
+    logger.warn("Email transport not configured");
     return { delivered: false, reason: "email-not-configured" };
   }
 
@@ -47,13 +42,12 @@ export async function sendEmail(input: SendEmailInput): Promise<{
       ...(input.replyTo ? { replyTo: input.replyTo } : {}),
     });
 
-    console.log(`[Email] Delivered successfully to ${input.to}`);
     return { delivered: true };
-  } catch (err) {
-    console.error(`[Email] Gmail SMTP failed:`, err);
-    logger.error({ err }, "Gmail SMTP failed");
+  } catch {
+    logger.error("Email delivery failed");
     return { delivered: false, reason: "gmail-smtp-failed" };
   }
+  // نهاية الإرسال
 }
 
 export function isEmailConfigured(): boolean {

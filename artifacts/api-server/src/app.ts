@@ -20,7 +20,8 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          // نسجل قالب المسار فقط، دون روابط الملفات أو معاملات الطلب.
+          route: req.raw?.route?.path,
         };
       },
       res(res) {
@@ -102,5 +103,18 @@ async function bearerTokenMiddleware(req: Request, _res: Response, next: NextFun
 app.use(bearerTokenMiddleware);
 
 app.use("/api", router);
+
+// بداية معالجة الأخطاء: قد تتضمن أخطاء قاعدة البيانات نص الاستعلام ومدخلاته.
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  const status = (err as { status?: number } | null)?.status;
+  const clientError = typeof status === "number" && status >= 400 && status < 500;
+  req.log?.error({ status: clientError ? status : 500 }, "Request failed");
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.status(clientError ? status : 500).json({ error: clientError ? "Invalid request" : "Internal server error" });
+});
+// نهاية معالجة الأخطاء
 
 export default app;

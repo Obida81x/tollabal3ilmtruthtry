@@ -79,8 +79,9 @@ router.post(
           ? "audio"
           : "image";
       res.status(201).json({ objectPath, url, kind, contentType: file.mimetype });
-    } catch (err) {
-      req.log?.error({ err }, "Upload failed");
+    } catch {
+      // لا نسجل استجابة مزود التخزين أو رابط الملف.
+      req.log?.error("Upload failed");
       res.status(500).json({ error: "Upload failed. Please try again." });
     }
   },
@@ -92,8 +93,8 @@ router.get(
     const objectPath = req.path.replace(/^\/storage/, "");
     try {
       await streamObject(objectPath, res);
-    } catch (err) {
-      req.log?.error({ err }, "Stream failed");
+    } catch {
+      req.log?.error("Stream failed");
       if (!res.headersSent) res.status(500).end();
     }
   },

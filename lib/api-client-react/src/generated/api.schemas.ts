@@ -104,8 +104,6 @@ export interface UpdateProfileBody {
      * @maxLength 60
      */
   displayName?: string;
-  /** @maxLength 254 */
-  email?: string;
   /** @nullable */
   country?: string | null;
   /** @nullable */
