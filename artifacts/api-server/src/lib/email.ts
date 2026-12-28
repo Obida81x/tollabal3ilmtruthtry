@@ -9,6 +9,56 @@ export type SendEmailInput = {
   replyTo?: string;
 };
 
+// نحدد المزود صراحة حتى لا تغيّر مفاتيح قديمة مسار الرسائل تلقائيًا.
+function provider() {
+  return process.env.EMAIL_PROVIDER?.trim().toLowerCase() || "gmail";
+}
+
+function resendConfig() {
+  const key = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM?.trim();
+  if (!key || !from || !/^[^\s,;<>@]+@[^\s,;<>@]+$/.test(from)) return null;
+  return { key, from };
+}
+
+async function sendViaResend(input: SendEmailInput) {
+  const config = resendConfig();
+  if (!config) return { delivered: false, reason: "email-not-configured" };
+
+  // لا نتبع التحويلات ولا نعيد إرسال الرمز عبر مزود آخر عند انقطاع الرد.
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        Authorization: `Bearer ${config.key}`,
+        "Content-Type": "application/json",
+        "User-Agent": "TollabAl3ilm/1.0",
+      },
+      body: JSON.stringify({
+        from: `Students of Islamic Law <${config.from}>`,
+        to: [input.to],
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+        reply_to: input.replyTo,
+      }),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as { id?: unknown };
+      // المعرّف يؤكد قبول الطلب فقط، ولا يضمن وصول الرسالة إلى الوارد.
+      if (typeof data?.id === "string" && data.id.trim()) return { delivered: true };
+    } else {
+      await response.body?.cancel();
+    }
+    logger.warn({ status: response.status }, "Email request not accepted");
+  } catch {
+    logger.error("Email API delivery failed");
+  }
+  return { delivered: false, reason: "resend-failed" };
+}
+
 function createTransporter() {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD;
@@ -23,6 +73,8 @@ export async function sendEmail(input: SendEmailInput): Promise<{
   delivered: boolean;
   reason?: string;
 }> {
+  if (provider() === "resend") return sendViaResend(input);
+  if (provider() !== "gmail") return { delivered: false, reason: "email-not-configured" };
   const transporter = createTransporter();
   const from = process.env.GMAIL_USER;
 
@@ -51,5 +103,6 @@ export async function sendEmail(input: SendEmailInput): Promise<{
 }
 
 export function isEmailConfigured(): boolean {
-  return !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+  if (provider() === "resend") return !!resendConfig();
+  return provider() === "gmail" && !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
 }

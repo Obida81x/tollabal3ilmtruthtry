@@ -20,6 +20,8 @@ const pg = new PGlite();
 process.env.NODE_ENV = "production";
 process.env.SESSION_SECRET = randomUUID();
 delete process.env.DATABASE_URL;
+// إبقاء الاختبار على الناقل الوهمي مهما كانت إعدادات الاستضافة.
+process.env.EMAIL_PROVIDER = "gmail";
 process.env.GMAIL_USER = "sender@example.test";
 process.env.GMAIL_APP_PASSWORD = randomUUID();
 const mail = [];
