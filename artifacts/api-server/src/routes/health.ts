@@ -40,4 +40,5 @@ router.get(
 );
 // نهاية فحوص الخدمة
 
+router.get("/healthz/launch",healthCheck(()=>pool.query("SELECT 1 FROM member_blocks,saved_posts,community_cases,member_preferences,site_counts LIMIT 0")));
 export default router;

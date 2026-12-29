@@ -1,3 +1,4 @@
+import {Block,Report,Verified} from "../components/Hub";
 import {GoogleOptions} from "@/components/GoogleOptions";
 import {GenderRequest} from "./download";
 import { useEffect, useState } from "react";
@@ -422,6 +423,7 @@ export default function ProfilePage() {
                   <Badge variant="secondary" className="mt-3" data-testid="badge-profile-gender">
                     {user.gender === "male" ? t("common.brother") : t("common.sister")}
                   </Badge>
+                  <Verified id={user.id}/>{!isOwn&&me&&<div className="flex gap-2 flex-wrap mt-2"><Block id={user.id}/><Report kind="user" target={user.id}/></div>}{isOwn&&<Link className="block mt-3 underline" href="/hub">المحفوظات والخصوصية وطلب حذف الحساب</Link>}
                   {!isOwn && me && me.gender===user.gender && <Button asChild className="mt-3"><Link href={"/messages/"+user.id}>{t("nav.messages")}</Link></Button>}
                   {isOwn && (
                     <div className="flex gap-2 mt-4 flex-wrap justify-center">

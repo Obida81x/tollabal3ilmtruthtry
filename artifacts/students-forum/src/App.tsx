@@ -1,3 +1,4 @@
+import {Gate,HubPage} from "./components/Hub";
 import {Inbox} from "./components/Discussion";
 import DownloadPage from "@/pages/download";
 import { Switch, Route, Router as WouterRouter } from "wouter";
@@ -39,6 +40,8 @@ const queryClient = new QueryClient({
 function Routes() {
   return (
     <Switch>
+      <Route path="/hub" component={HubPage}/>
+      <Route path="/benefit/:id" component={HubPage}/>
       <Route path="/messages/:id" component={Inbox}/>
       <Route path="/messages" component={Inbox}/>
       <Route path="/download" component={DownloadPage} />
@@ -73,7 +76,7 @@ function App() {
         <AuthProvider>
           <TooltipProvider>
             <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Routes />
+              <Gate><Routes /></Gate>
             </WouterRouter>
             <Toaster />
           </TooltipProvider>
