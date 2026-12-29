@@ -32,7 +32,7 @@ export async function uploadBuffer(
 
   const { apiKey, apiSecret, cloudName } = creds;
 
-  const resourceType =
+  const resourceType = contentType==="application/octet-stream"?"raw":
     contentType.startsWith("video/") || contentType.startsWith("audio/")
       ? "video"
       : "image";

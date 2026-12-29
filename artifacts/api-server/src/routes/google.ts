@@ -9,6 +9,7 @@ import { allow, tooMany } from "../lib/limits";
 // بداية تسجيل Google. الربط يتطلب جلسة قائمة وبريداً مطابقاً ولا يعتمد الدخول على البريد وحده.
 declare module "express-session" {
   interface SessionData {
+    googleSignup?: {email:string; key:string; time:number};
     googleFlow?: { state: string; time: number; linkId: number | null };
   }
 }
@@ -50,6 +51,7 @@ router.post("/google/start", async (req, res) => {
   if (!(await allow("google-start", req.ip ?? "unknown", 60)))
     return tooMany(res);
   const state = randomBytes(32).toString("hex");
+  delete req.session.googleSignup;
   req.session.googleFlow = {
     state,
     time: Date.now(),
@@ -102,6 +104,14 @@ router.get("/google/callback", async (req, res) => {
       .select()
       .from(settingsTable)
       .where(eq(settingsTable.key, key));
+    // البريد وحده لا يمنح جلسة لحساب سابق غير مرتبط.
+    if(!flow.linkId&&!binding){
+      const email=payload.email.trim().toLowerCase()
+      const [old]=await db.select({id:usersTable.id}).from(usersTable).where(eq(usersTable.email,email)).limit(1)
+      if(old){res.redirect("/login?google=unlinked");return}
+      req.session.googleSignup={email,key,time:Date.now()}
+      res.redirect("/register?google=complete");return
+    }
     const id = flow.linkId ?? Number(binding?.value);
     if (!Number.isSafeInteger(id) || id < 1) {
       fail();
@@ -140,6 +150,11 @@ router.get("/google/callback", async (req, res) => {
     fail();
   }
 });
+router.get("/google/signup",(req,res)=>{
+ const pending=req.session.googleSignup
+ if(req.userId||!pending||Date.now()-pending.time>600000){res.sendStatus(410);return}
+ res.json({email:pending.email})
+})
 router.post("/google/unlink", requireUser, async (req, res) => {
   const { and, like } = await import("drizzle-orm");
   await db

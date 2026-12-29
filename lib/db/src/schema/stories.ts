@@ -18,6 +18,7 @@ export const storiesTable = pgTable(
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     content: text("content").notNull(),
+    audioUrl: text("audio_url"),
     imageUrl: text("image_url"),
     videoUrl: text("video_url"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

@@ -1,5 +1,5 @@
 import {Gate,HubPage} from "./components/Hub";
-import {Inbox} from "./components/Discussion";
+import {Room} from "./components/Threads";
 import DownloadPage from "@/pages/download";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,7 +15,7 @@ import ForgotPasswordPage from "@/pages/forgot-password";
 import HomePage from "@/pages/home";
 import FeedPage from "@/pages/feed";
 import HalaqahListPage from "@/pages/halaqah";
-import HalaqahRoomPage from "@/pages/halaqah-room";
+
 import SessionsPage from "@/pages/sessions";
 import SessionDetailPage from "@/pages/session-detail";
 import LibraryPage from "@/pages/library";
@@ -42,17 +42,17 @@ function Routes() {
     <Switch>
       <Route path="/hub" component={HubPage}/>
       <Route path="/benefit/:id" component={HubPage}/>
-      <Route path="/messages/:id" component={Inbox}/>
-      <Route path="/messages" component={Inbox}/>
+      <Route path="/messages/:id" component={Room}/>
+      <Route path="/messages" component={HalaqahListPage}/>
       <Route path="/download" component={DownloadPage} />
       <Route path="/" component={LandingPage} />
       <Route path="/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
       <Route path="/forgot-password" component={ForgotPasswordPage} />
-      <Route path="/home" component={HomePage} />
+      <Route path="/about" component={HomePage} /><Route path="/home" component={FeedPage} />
       <Route path="/feed" component={FeedPage} />
       <Route path="/halaqah" component={HalaqahListPage} />
-      <Route path="/halaqah/:id" component={HalaqahRoomPage} />
+      <Route path="/halaqah/:id" component={Room} />
       <Route path="/sessions" component={SessionsPage} />
       <Route path="/sessions/:id" component={SessionDetailPage} />
       <Route path="/library" component={LibraryPage} />

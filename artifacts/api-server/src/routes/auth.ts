@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 
 import { and, eq } from "drizzle-orm";
-import { db, usersTable, userTokensTable } from "@workspace/db";
+import { settingsTable, db, usersTable, userTokensTable } from "@workspace/db";
 import {
   RegisterBody,
   LoginBody,
@@ -55,7 +55,11 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     return;
   }
 
-  if (!await validEnrollment(normalizedEmail,req.body)) {
+  const pending=req.body?.linkGoogle===true?req.session.googleSignup:undefined
+  if(req.body?.linkGoogle===true&&(!pending||req.userId||Date.now()-pending.time>600000||normalizedEmail!==pending.email)){
+    res.status(410).json({error:"انتهت مهلة تسجيل Google. أعد المحاولة."});return
+  }
+  if (!(pending&&normalizedEmail.endsWith("@gmail.com"))&&!await validEnrollment(normalizedEmail,req.body)) {
     res.status(400).json({error:"رمز التحقق غير صحيح أو منتهي الصلاحية"});
     return;
   }
@@ -76,6 +80,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
         passwordSalt: salt,
       })
       .returning();
+    if(pending&&created)await tx.insert(settingsTable).values({key:pending.key,value:String(created.id)})
     return created;
   });
   if (user === null) {

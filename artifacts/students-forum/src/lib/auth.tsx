@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { useEffect,createContext, useContext, type ReactNode } from "react";
 import {
   useGetCurrentUser,
   getGetCurrentUserQueryKey,
@@ -63,9 +63,13 @@ export function useAuth(): AuthContextValue {
 export function useRequireAuth(): CurrentUser {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
+  useEffect(()=>{
   if (!isLoading && !user) {
+    const link=location.pathname+location.search
+    try{if(shared(link))sessionStorage.setItem("sharedLink",link)}catch{}
     setLocation("/login");
   }
+  },[isLoading,user,setLocation])
   return user;
 }
 
@@ -87,3 +91,9 @@ export function finishLogout() {
   window.location.replace("/login");
 }
 // نهاية إدارة الجلسة المحلية
+
+function shared(path:string){return /^\/(benefit\/\d+|home\?story=\d+)$/.test(path)}
+export function sharedLink(){
+ try{const path=sessionStorage.getItem("sharedLink")||"";sessionStorage.removeItem("sharedLink");if(shared(path))return path}catch{}
+ return "/home"
+}

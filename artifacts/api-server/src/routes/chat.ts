@@ -16,6 +16,7 @@ import { z } from "zod";
 import { serializeUser } from "../lib/serializers";
 import { requireUser, getUserId } from "../lib/auth";
 
+import {assetKey,claim} from "../lib/room-assets"
 const router: IRouter = Router();
 
 const CreateChatGroupBodySchema = z.object({
@@ -78,7 +79,8 @@ router.get("/chat/groups", async (req, res): Promise<void> => {
     .where(effectiveGender ? eq(chatGroupsTable.gender, effectiveGender) : sql`false`)
     .orderBy(asc(chatGroupsTable.name));
   const result = await Promise.all(groups.map(serializeGroup));
-  res.json(result);
+  const pins=req.userId?(await db.execute(sql`SELECT group_id FROM pinned_groups WHERE owner_id=${req.userId}`)).rows:[]
+ res.json(result.map(g=>({...g,pinned:pins.some(p=>p.group_id===g.id)})));
 });
 
 router.post("/chat/groups", requireUser, async (req, res): Promise<void> => {
@@ -161,7 +163,8 @@ router.get(
       return;
     }
     const rows = await db
-      .select({ msg: chatMessagesTable, author: usersTable })
+      .select({ msg: chatMessagesTable,
+        mime:sql<string>`(SELECT mime FROM room_assets WHERE id=${chatMessagesTable.assetId})`, author: usersTable })
       .from(chatMessagesTable)
       .innerJoin(usersTable, eq(usersTable.id, chatMessagesTable.userId))
       .where(eq(chatMessagesTable.groupId, parsed.data.id))
@@ -174,7 +177,7 @@ router.get(
         userId: r.msg.userId,
         author: serializeUser(r.author),
         content: r.msg.content,
-        audioUrl: r.msg.audioUrl,
+        audioUrl: r.msg.audioUrl,assetId:r.msg.assetId,mime:r.mime,
         createdAt: r.msg.createdAt,
       })),
     );
@@ -221,17 +224,21 @@ router.post(
       res.status(400).json({ error: "Message must have content or audio" });
       return;
     }
-    const [msg] = await db
+    const key=assetKey.safeParse(req.body?.assetId)
+    if(!key.success||key.data&&audioUrl){res.sendStatus(400);return}
+    const [msg] = await db.transaction(async tx=>{
+      if(key.data&&!await claim(tx,key.data,userId))return []
+      return tx
       .insert(chatMessagesTable)
       .values({
         groupId: params.data.id,
         userId,
         content: textContent,
-        audioUrl,
+        audioUrl,assetId:key.data??null,
       })
-      .returning();
+      .returning()});
     if (!msg) {
-      res.status(500).json({ error: "Failed to send message" });
+      res.sendStatus(409);
       return;
     }
     const [author] = await db
@@ -251,4 +258,12 @@ router.post(
   },
 );
 
+router.post("/chat/groups/:id/pin",requireUser,async(req,res)=>{
+ const info=await viewerInfo(req),id=Number(req.params.id)
+ if(!Number.isInteger(id)||id<=0||id>2147483647||typeof req.body?.pin!=="boolean"){res.sendStatus(400);return}
+ const group=(await db.execute(sql`SELECT gender FROM chat_groups WHERE id=${id}`)).rows[0]
+ if(!group||(!info.isMainAdmin&&group.gender!==info.gender)){res.sendStatus(403);return}
+ await db.execute(req.body.pin?sql`INSERT INTO pinned_groups(owner_id,group_id) VALUES(${req.userId!},${id}) ON CONFLICT DO NOTHING`:sql`DELETE FROM pinned_groups WHERE owner_id=${req.userId!} AND group_id=${id}`)
+ res.json({ok:true})
+})
 export default router;

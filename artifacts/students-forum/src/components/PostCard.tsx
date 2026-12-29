@@ -1,3 +1,4 @@
+import {Share} from "./SocialTools";
 import {Report,Save,Verified} from "./Hub";
 import {Discussion} from "./Discussion";
 import { Heart, Trash2 } from "lucide-react";
@@ -154,7 +155,7 @@ export function PostCard({ post }: { post: Post }) {
             <span data-testid={`text-likes-${post.id}`}>{post.likeCount}</span>
           </Button>
         </div>
-        {user&&<div className="flex flex-wrap items-center gap-3"><Save id={post.id}/>{user.id!==post.author.id&&<Report target={post.id} kind="post"/>}</div>}
+        {user&&<div className="flex flex-wrap items-center gap-3"><Share path={"/benefit/"+post.id}/><Save id={post.id}/>{user.id!==post.author.id&&<Report target={post.id} kind="post"/>}</div>}
         {user && <Discussion path={`/api/posts/${post.id}/comments`} />}
       </CardContent>
     </Card>

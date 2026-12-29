@@ -41,4 +41,5 @@ router.get(
 // نهاية فحوص الخدمة
 
 router.get("/healthz/launch",healthCheck(()=>pool.query("SELECT 1 FROM member_blocks,saved_posts,community_cases,member_preferences,site_counts LIMIT 0")));
+router.get("/healthz/social",healthCheck(()=>pool.query("SELECT s.audio_url,d.asset_id,c.asset_id FROM stories s,direct_messages d,chat_messages c,pinned_groups,story_views,room_assets LIMIT 0")));
 export default router;

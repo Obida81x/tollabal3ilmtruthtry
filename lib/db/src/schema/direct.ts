@@ -1,5 +1,5 @@
 import {
-  pgTable,
+  pgTable, uuid,
   serial,
   integer,
   varchar,
@@ -15,6 +15,7 @@ export const directMessagesTable = pgTable(
   "direct_messages",
   {
     id: serial("id").primaryKey(),
+    assetId: uuid("asset_id"),
     senderId: integer("sender_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),

@@ -1,5 +1,5 @@
 import {
-  pgTable,
+  pgTable, uuid,
   serial,
   text,
   timestamp,
@@ -39,6 +39,7 @@ export const chatMessagesTable = pgTable(
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     content: text("content").notNull().default(""),
+    assetId: uuid("asset_id"),
     audioUrl: text("audio_url"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

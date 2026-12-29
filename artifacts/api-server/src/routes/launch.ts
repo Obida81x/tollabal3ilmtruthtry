@@ -112,6 +112,7 @@ router.get("/hub", async (req, res) => {
   const alerts = await db.execute(sql`SELECT * FROM (
  SELECT 'dm' AS kind,d.sender_id AS target,u.display_name AS name,max(d.created_at) AS at FROM direct_messages d JOIN users u ON u.id=d.sender_id AND u.is_active AND u.gender=d.section JOIN users self ON self.id=d.recipient_id AND self.gender=d.section
  WHERE d.recipient_id=${me} AND NOT EXISTS (SELECT FROM member_blocks WHERE (owner_id=${me} AND peer_id=u.id) OR (peer_id=${me} AND owner_id=u.id)) GROUP BY d.sender_id,u.display_name
+ UNION ALL SELECT 'group',g.id,g.name,max(m.created_at) FROM chat_messages m JOIN chat_groups g ON m.group_id=g.id JOIN users self ON self.id=${me} AND self.gender=g.gender WHERE m.user_id<>self.id AND m.created_at>=self.created_at AND NOT EXISTS(SELECT 1 FROM member_blocks WHERE owner_id=self.id AND peer_id=m.user_id) GROUP BY g.id,g.name
  UNION ALL SELECT 'comment',c.post_id,u.display_name,c.created_at FROM post_comments c JOIN posts p ON p.id=c.post_id JOIN users u ON u.id=c.user_id WHERE p.user_id=${me} AND c.user_id<>${me} AND NOT EXISTS (SELECT 1 FROM moderated_comments WHERE comment_id=c.id)
  UNION ALL SELECT 'meeting',id,title,created_at FROM meetings WHERE kind='live' AND scheduled_for BETWEEN now() AND now()+interval '7 days'
  ) n ORDER BY at DESC LIMIT 30`);

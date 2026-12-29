@@ -20,6 +20,7 @@ export function GoogleOptions({
       return r.json() as Promise<{ login: boolean; meet: boolean }>;
     },
   });
+  if(mode==="login"&&data?.login&&/TollabMobile/.test(navigator.userAgent))return <a className="block text-sm underline py-2" href="https://tollabal3ilmtruthtry-api-server.vercel.app/register?browser=1">التسجيل عبر Google في المتصفح ثم الدخول هنا باسم المستخدم وكلمة مرور المنصة</a>
   if (
     !data?.[mode === "meet" ? "meet" : "login"] ||
     (mode !== "meet" && /TollabMobile/.test(navigator.userAgent))
@@ -62,7 +63,7 @@ export function GoogleOptions({
             ? "إنشاء رابط Google Meet"
             : mode === "link"
               ? "ربط حساب Google بنفس البريد"
-              : "الدخول بحساب Google المرتبط"}
+              : "المتابعة باستخدام Google"}
       </Button>
       {mode === "link" && (
         <Button
@@ -76,7 +77,7 @@ export function GoogleOptions({
       )}
       <span role="status">
         {msg ||
-          (status === "failed"
+          (status==="unlinked"?"لديك حساب بهذا البريد. ادخل بكلمة مرور المنصة ثم اربط Google من ملفك الشخصي.":status === "failed"
             ? "تعذّر الدخول. سجّل بكلمة المرور واربط حساب Google من ملفك الشخصي."
             : status === "linked"
               ? "تم الربط"
