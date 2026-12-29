@@ -15,6 +15,17 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+// بداية ترقية الحماية قبل استقبال الطلبات. الفشل يوقف النسخة الجديدة دون طباعة بيانات الاتصال.
+import { pool } from "@workspace/db";
+declare const __ACCOUNT_SQL__: string;
+try {
+  await pool.query(__ACCOUNT_SQL__);
+  logger.info("Account security schema ready");
+} catch {
+  logger.error("Account security migration failed");
+  process.exit(1);
+}
+// نهاية الترقية
 app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");

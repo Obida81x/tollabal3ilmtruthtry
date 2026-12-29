@@ -104,8 +104,6 @@ export interface UpdateProfileBody {
      * @maxLength 60
      */
   displayName?: string;
-  /** @maxLength 254 */
-  email?: string;
   /** @nullable */
   country?: string | null;
   /** @nullable */
@@ -456,10 +454,6 @@ export interface AdminUpdateBookBody {
   category?: string;
 }
 
-export interface AdminLoginBody {
-  password: string;
-}
-
 export interface AdminToggleBody {
   value: boolean;
 }
@@ -616,6 +610,7 @@ export type FatwaStatus = typeof FatwaStatus[keyof typeof FatwaStatus];
 
 
 export const FatwaStatus = {
+  assigned: 'assigned',
   pending: 'pending',
   answered: 'answered',
   published: 'published',
@@ -623,7 +618,7 @@ export const FatwaStatus = {
 
 export interface Fatwa {
   id: number;
-  userId: number;
+  userId: number | null;
   /** @nullable */
   muftiId?: number | null;
   questionText: string;

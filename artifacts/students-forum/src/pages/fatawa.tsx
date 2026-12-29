@@ -26,7 +26,7 @@ import { MessageCircleQuestion, CheckCircle2, Clock, Eye, AlertCircle, Send } fr
 import { useSEO } from "@/hooks/use-seo";
 import { useTranslation } from "@/lib/i18n";
 import { timeAgo } from "@/lib/utils";
-import { apiClient } from "@workspace/api-client-react";
+// بداية حالات الفتوى: السؤال المحال ينتظر إجابة مثل السؤال الجديد.
 
 const STATUS_META: Record<string, { label: string; icon: React.ElementType; variant: "default" | "secondary" | "outline" | "destructive" }> = {
   pending: { label: "fatawa.status.pending", icon: Clock, variant: "secondary" },
@@ -36,6 +36,19 @@ const STATUS_META: Record<string, { label: string; icon: React.ElementType; vari
   closed: { label: "fatawa.status.closed", icon: CheckCircle2, variant: "destructive" },
 };
 
+// نهاية حالات الفتوى
+
+// بداية موافقة صاحب الفتوى بعد قراءة الإجابة
+function Consent({id,answeredAt}:{id:number;answeredAt:string}){
+ const [checked,check]=useState(false), [error,fail]=useState(false);
+ const cache=useQueryClient();
+ return <div className="space-y-2"><label className="flex items-center gap-2"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>أوافق على نشر سؤالي وإجابته للعموم دون إظهار اسمي. راجعت النص للتأكد من خلوه من معلوماتي الشخصية.</label>
+ <Button disabled={!checked} onClick={async()=>{
+ const r=await fetch('/api/fatawa/'+id+'/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,answeredAt})}).catch(()=>null);
+ if(!r?.ok)fail(true);else await cache.invalidateQueries({queryKey:getListFatawaQueryKey()});
+ }}>نشر الفتوى</Button>{error&&<p role="alert">تعذر النشر. حدّث الصفحة وحاول مجدداً.</p>}</div>
+}
+// نهاية موافقة السائل
 export default function FatawaPage() {
   const user = useRequireAuth();
   const { t } = useTranslation();
@@ -197,6 +210,8 @@ export default function FatawaPage() {
                       {t(meta.label)}
                     </Badge>
                   </div>
+                  {f.status==="answered"&&(f as {mine?:boolean}).mine&&<Consent key={String(f.answeredAt)} id={f.id} answeredAt={String(f.answeredAt)}/>}
+                  {f.status==="published"&&<Badge>منشورة</Badge>}
                   {f.category && (
                     <Badge variant="outline" className="text-xs">{f.category}</Badge>
                   )}

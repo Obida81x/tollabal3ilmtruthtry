@@ -9,6 +9,8 @@ import { useLocation } from "wouter";
 type CurrentUser = {
   id: number;
   username: string;
+  // البريد متاح فقط من استجابة الحساب الحالي.
+  email?: string | null;
   displayName: string;
   gender: "male" | "female";
   country?: string | null;
@@ -66,3 +68,22 @@ export function useRequireAuth(): CurrentUser {
   }
   return user;
 }
+
+// بداية إدارة الجلسة المحلية: لا نترك رمز الحساب السابق في أي من المخزنين.
+export function replaceLocalToken(_token?: string, _remember = false) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    try {
+      window[name].removeItem("auth_token");
+    } catch {
+      // قد يمنع المتصفح التخزين. تبقى الجلسة المحمية في ملف الارتباط.
+    }
+  }
+  // نعتمد على ملف ارتباط HttpOnly لنفس الموقع في المتصفح وتطبيق الجوال.
+}
+
+export function finishLogout() {
+  replaceLocalToken();
+  // إعادة تحميل التطبيق تزيل بيانات الحساب المخزنة في ذاكرة الاستعلامات.
+  window.location.replace("/login");
+}
+// نهاية إدارة الجلسة المحلية

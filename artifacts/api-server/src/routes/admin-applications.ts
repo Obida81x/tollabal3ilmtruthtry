@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { db, usersTable, adminApplicationsTable } from "@workspace/db";
 import { sendEmail } from "../lib/email";
+import { revokeAll } from "../lib/sessions";
+import { getUserId } from "../lib/auth";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -15,7 +17,7 @@ function isStr(v: unknown, min = 0, max = 10000): v is string {
 }
 
 async function getViewer(req: import("express").Request) {
-  const userId = req.session.userId;
+  const userId = getUserId(req);
   if (!userId) return null;
   const [u] = await db
     .select({ id: usersTable.id, isAdmin: usersTable.isAdmin, isMainAdmin: usersTable.isMainAdmin, email: usersTable.email, displayName: usersTable.displayName, isActive: usersTable.isActive })
@@ -94,7 +96,7 @@ router.post("/admin-applications", async (req, res): Promise<void> => {
 // GET /admin-applications — main admin only
 router.get("/admin-applications", async (req, res): Promise<void> => {
   const viewer = await getViewer(req);
-  if (!viewer?.isMainAdmin) {
+  if (!viewer?.isActive || !viewer.isMainAdmin) {
     res.status(403).json({ error: "Main admin access required" });
     return;
   }
@@ -125,7 +127,7 @@ router.get("/admin-applications", async (req, res): Promise<void> => {
 // PATCH /admin-applications/:id — main admin approves or rejects
 router.patch("/admin-applications/:id", async (req, res): Promise<void> => {
   const viewer = await getViewer(req);
-  if (!viewer?.isMainAdmin) {
+  if (!viewer?.isActive || !viewer.isMainAdmin) {
     res.status(403).json({ error: "Main admin access required" });
     return;
   }
@@ -145,19 +147,21 @@ router.patch("/admin-applications/:id", async (req, res): Promise<void> => {
   if (!app) { res.status(404).json({ error: "Application not found" }); return; }
   if (app.status !== "pending") { res.status(409).json({ error: "Application already reviewed" }); return; }
 
-  const now = new Date();
-  await db
-    .update(adminApplicationsTable)
-    .set({ status, reviewedById: viewer.id, reviewedAt: now })
-    .where(eq(adminApplicationsTable.id, appId));
-
-  // If approved, grant admin role
-  if (status === "approved") {
-    await db
-      .update(usersTable)
-      .set({ isAdmin: true })
-      .where(eq(usersTable.id, app.userId));
-  }
+  // بداية القرار: الاعتماد وتغيير الدور وإبطال الجلسات تتم معاً مرة واحدة.
+  const reviewed = await db.transaction(async tx => {
+    const [decision] = await tx.update(adminApplicationsTable)
+      .set({ status, reviewedById: viewer.id, reviewedAt: new Date() })
+      .where(and(eq(adminApplicationsTable.id, appId), eq(adminApplicationsTable.status, "pending")))
+      .returning({ id: adminApplicationsTable.id });
+    if (!decision) return false;
+    if (status === "approved") {
+      await tx.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, app.userId));
+      await revokeAll(tx, app.userId);
+    }
+    return true;
+  });
+  if (!reviewed) { res.sendStatus(409); return; }
+  // نهاية القرار
 
   // Send email notification to applicant
   const emailBody =

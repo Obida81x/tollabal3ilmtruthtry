@@ -1,14 +1,14 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
-import cors from "cors";
+import { originPolicy } from "./lib/origins";
+import { pool } from "@workspace/db";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
-import crypto from "node:crypto";
+import { identify } from "./lib/sessions";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { db, userTokensTable } from "@workspace/db";
-import { and, eq, gt } from "drizzle-orm";
+
 
 const app: Express = express();
 
@@ -20,7 +20,8 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          // نسجل قالب المسار فقط، دون روابط الملفات أو معاملات الطلب.
+          route: req.raw?.route?.path,
         };
       },
       res(res) {
@@ -43,10 +44,13 @@ app.use(
   }),
 );
 
-app.use(cors({ 
-  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.replace(/\/$/, '') : true, 
-  credentials: true 
-}));app.use(express.json());
+// بداية حماية الطلبات: نتحقق من المصدر قبل قراءة البيانات ولا نخزّن ردود الحسابات.
+app.use(originPolicy());
+app.use("/api", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 const sessionSecret = process.env.SESSION_SECRET;
@@ -62,7 +66,9 @@ app.use(
     resave: false,
     saveUninitialized: false,
     store: new PgSession({
-      conString: process.env.DATABASE_URL,
+      // تستخدم الجلسات اتصال PostgreSQL نفسه وسياسة الشهادة نفسها.
+      pool,
+      errorLog: () => logger.error("Session store operation failed"),
       tableName: "session",
       createTableIfMissing: false,
     }),
@@ -75,32 +81,23 @@ app.use(
   }),
 );
 
-async function bearerTokenMiddleware(req: Request, _res: Response, next: NextFunction): Promise<void> {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-      const [row] = await db
-        .select({ userId: userTokensTable.userId })
-        .from(userTokensTable)
-        .where(
-          and(
-            eq(userTokensTable.tokenHash, tokenHash),
-            gt(userTokensTable.expiresAt, new Date()),
-          ),
-        )
-        .limit(1);
-      if (row) {
-        req.userId = row.userId;
-      }
-    }
-  }
-  next();
-}
-
-app.use(bearerTokenMiddleware);
+// تمر جميع المسارات بوسيط موحّد للمتصفح والجوال قبل صلاحيات كل عملية.
+app.use(identify);
 
 app.use("/api", router);
+// نهاية حماية الطلبات
+
+// بداية معالجة الأخطاء: قد تتضمن أخطاء قاعدة البيانات نص الاستعلام ومدخلاته.
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  const status = (err as { status?: number } | null)?.status;
+  const clientError = typeof status === "number" && status >= 400 && status < 500;
+  req.log?.error({ status: clientError ? status : 500 }, "Request failed");
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.status(clientError ? status : 500).json({ error: clientError ? "Invalid request" : "Internal server error" });
+});
+// نهاية معالجة الأخطاء
 
 export default app;

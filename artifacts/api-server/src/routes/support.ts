@@ -7,6 +7,7 @@ import { getUserId } from "../lib/auth";
 
 const router: IRouter = Router();
 
+// بداية الدعم: بيانات التواصل للرسالة فقط، ونسجل حالة العملية دون هوية المرسل.
 const SUPPORT_EMAIL_KEY = "support_email";
 
 function isEmail(v: unknown): v is string {
@@ -25,8 +26,8 @@ async function getSupportEmail(): Promise<string | null> {
       .where(eq(settingsTable.key, SUPPORT_EMAIL_KEY))
       .limit(1);
     return row?.value ?? null;
-  } catch (err) {
-    logger.warn({ err }, "[Support] settingsTable query failed — table may not exist yet");
+  } catch {
+    logger.warn("[Support] settingsTable query failed — table may not exist yet");
     return null;
   }
 }
@@ -39,8 +40,8 @@ async function getMainAdminEmail(): Promise<string | null> {
       .where(eq(usersTable.isMainAdmin, true))
       .limit(1);
     return admin?.email ?? null;
-  } catch (err) {
-    logger.warn({ err }, "[Support] usersTable query failed");
+  } catch {
+    logger.warn("[Support] usersTable query failed");
     return null;
   }
 }
@@ -90,8 +91,8 @@ router.patch("/support/contact-email", async (req, res): Promise<void> => {
       await db.insert(settingsTable).values({ key: SUPPORT_EMAIL_KEY, value: email });
     }
     res.json({ ok: true });
-  } catch (err) {
-    logger.error({ err }, "[Support] Failed to update support email setting");
+  } catch {
+    logger.error("[Support] Failed to update support email setting");
     res.status(500).json({ error: "Failed to update support email." });
   }
 });
@@ -103,8 +104,6 @@ router.post("/support/contact", async (req, res): Promise<void> => {
   if (!isEmail(email)) { res.status(400).json({ error: "A valid email address is required." }); return; }
   if (!isStr(subject, 2, 200)) { res.status(400).json({ error: "subject is required" }); return; }
   if (!isStr(message, 10, 4000)) { res.status(400).json({ error: "message must be at least 10 characters" }); return; }
-
-  console.log(`[Support] Contact form from ${username} (${email}), subject: "${subject}"`);
 
   // Resolve destination: DB setting → main admin email → SENDGRID_FROM_EMAIL env
   let destination = await getSupportEmail();
@@ -122,8 +121,6 @@ router.post("/support/contact", async (req, res): Promise<void> => {
     return;
   }
 
-  console.log(`[Support] Sending to destination: ${destination}`);
-
   const body =
     `Support request from the Students of Islamic Law Forum:\n\n` +
     `Username: ${username}\n` +
@@ -138,10 +135,8 @@ router.post("/support/contact", async (req, res): Promise<void> => {
     replyTo: email,
   });
 
-  console.log(`[Support] Email delivery result:`, result);
-
   if (!result.delivered) {
-    logger.warn({ username, reason: result.reason }, "[Support] Email not delivered");
+    logger.warn({ reason: result.reason }, "[Support] Email not delivered");
     // Still return ok so the user knows their message was received,
     // even if email delivery failed (may be queued or configured elsewhere)
   }
@@ -162,10 +157,10 @@ router.post("/support/admin-message", async (req, res): Promise<void> => {
         .where(eq(usersTable.id, userId))
         .limit(1);
       if (u) {
-        senderInfo = { username: u.displayName || u.username, email: u.email };
+        senderInfo = { username: u.displayName || u.username, email: u.email ?? "" };
       }
-    } catch (err) {
-      logger.warn({ err }, "[Support] Could not look up sender");
+    } catch {
+      logger.warn("[Support] Could not look up sender");
     }
   }
 
@@ -177,8 +172,6 @@ router.post("/support/admin-message", async (req, res): Promise<void> => {
 
   const username = senderInfo?.username ?? (req.body as { username?: string }).username ?? "Anonymous";
   const email = senderInfo?.email ?? (req.body as { email?: string }).email ?? "";
-
-  console.log(`[Support] Admin message from ${username}: "${message.slice(0, 100)}"`);
 
   // Save message to in-memory store
   supportMessages.push({
@@ -201,13 +194,12 @@ router.post("/support/admin-message", async (req, res): Promise<void> => {
       `User ID: ${userId ?? "not logged in"}\n\n` +
       `Message:\n${message}`;
 
-    const result = await sendEmail({
+    await sendEmail({
       to: destination,
       subject: `[Direct Message] ${username}`,
       text: body,
       replyTo: email || undefined,
     });
-    console.log(`[Support] Admin message email result:`, result);
   } else {
     console.warn("[Support] No destination configured for admin message");
   }
@@ -236,4 +228,5 @@ router.get("/support/messages", async (req, res): Promise<void> => {
   res.json(supportMessages.slice().reverse());
 });
 
+// نهاية الدعم
 export default router;

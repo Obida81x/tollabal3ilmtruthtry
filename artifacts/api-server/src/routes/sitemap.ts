@@ -13,7 +13,7 @@ router.get("/sitemap.xml", (_req, res): void => {
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>${base}/fatwas</loc>
+    <loc>${base}/fatawa</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
@@ -28,7 +28,7 @@ router.get("/sitemap.xml", (_req, res): void => {
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>${base}/community</loc>
+    <loc>${base}/download</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>

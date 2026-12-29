@@ -137,7 +137,7 @@ const en: Dict = {
   "register.displayName": "Display name",
   "register.email": "Email",
   "register.emailPlaceholder": "you@example.com",
-  "register.emailHint": "Used for sign-in recovery only.",
+  "register.emailHint": "Required for verification and account recovery.",
   "register.password": "Password",
   "register.passwordHint": "At least 6 characters.",
   "register.iAmA": "I am a",
@@ -339,8 +339,15 @@ const en: Dict = {
   "security.changeEmail": "Change Email",
   "security.step1Password": "We will send a 6-digit code to your registered email address.",
   "security.step2Password": "Enter the code and choose a new password.",
-  "security.step1Email": "Enter your new email address. We will send a verification code to your current email.",
-  "security.step2Email": "Enter the code sent to your old email to confirm the change.",
+  "security.step1Email": "Enter your new email and current password. Each address will receive a separate code.",
+  "security.step2Email": "Enter both codes within ten minutes.",
+  "security.currentPassword": "Current password",
+  "security.oldCode": "Code from current email",
+  "security.newCode": "Code from new email",
+  "security.waitEmail": "Please wait before requesting codes again.",
+  "security.deliveryFailed": "Delivery failed. Your email has not changed.",
+  "security.requestFailed": "Check your password and new email address.",
+  "security.confirmFailed": "Check both codes. If expired, close this window and try again.",
   "security.sendCode": "Send Code",
   "security.sendingCode": "Sending…",
   "security.codeSent": "Code sent! Check your inbox.",
@@ -348,10 +355,16 @@ const en: Dict = {
   "security.confirmPassword": "Confirm Password",
   "security.code": "Verification Code",
   "security.newEmail": "New Email Address",
-  "security.passwordChanged": "Password changed successfully.",
+  "security.passwordChanged": "Password changed. You have been signed out everywhere. Close to sign in again.",
   "security.emailChanged": "Email updated successfully.",
   "security.passwordMismatch": "Passwords do not match.",
   "security.settings": "Security Settings",
+  "security.logoutAll": "Sign out on all devices",
+  "security.logoutConfirm": "Sign out on all devices, including this one, and cancel pending codes?",
+  "security.logoutError": "Could not sign out on all devices. Please try again.",
+  "security.limited": "Too many attempts. Try again in 15 minutes.",
+  "security.passwordSendError": "Could not send the code. Please try later.",
+  "security.passwordConfirmError": "Check your password and code. After five incorrect attempts, request a new code.",
 
   "login.loginProblems": "Login problems?",
 
@@ -374,6 +387,7 @@ const en: Dict = {
 
   // Navigation
   "nav.admin": "Admin",
+  "nav.download":"Download our app",
 
   // Uploads
   "upload.image": "Add image",
@@ -412,11 +426,6 @@ const en: Dict = {
   "admin.subtitle":
     "Grant or revoke admin access, deactivate accounts, and moderate content.",
   "admin.gate.title": "Admin access required",
-  "admin.gate.subtitle":
-    "Enter the admin password to unlock the control panel.",
-  "admin.gate.password": "Admin password",
-  "admin.gate.unlock": "Unlock",
-  "admin.gate.invalid": "Incorrect admin password.",
   "admin.role.main": "Main admin",
   "admin.role.admin": "Admin",
   "admin.role.inactive": "Deactivated",
@@ -644,7 +653,7 @@ const ar: Dict = {
   "register.displayName": "الاسم الظاهر",
   "register.email": "البريد الإلكتروني",
   "register.emailPlaceholder": "you@example.com",
-  "register.emailHint": "يُستخدم لاستعادة تسجيل الدخول فقط.",
+  "register.emailHint": "مطلوب لتأكيد التسجيل واستعادة الحساب.",
   "register.password": "كلمة المرور",
   "register.passwordHint": "ستة أحرف على الأقل.",
   "register.iAmA": "أنا",
@@ -846,8 +855,15 @@ const ar: Dict = {
   "security.changeEmail": "تغيير البريد الإلكتروني",
   "security.step1Password": "سنرسل رمز مكوّن من 6 أرقام إلى بريدك الإلكتروني المسجّل.",
   "security.step2Password": "أدخل الرمز واختر كلمة مرور جديدة.",
-  "security.step1Email": "أدخل بريدك الإلكتروني الجديد. سنرسل رمز تحقق إلى بريدك الحالي.",
-  "security.step2Email": "أدخل الرمز المرسل إلى بريدك القديم لتأكيد التغيير.",
+  "security.step1Email": "أدخل البريد الجديد وكلمة المرور الحالية. سنرسل رمزًا مختلفًا إلى كل عنوان.",
+  "security.step2Email": "أدخل الرمزين خلال عشر دقائق.",
+  "security.currentPassword": "كلمة المرور الحالية",
+  "security.oldCode": "رمز البريد الحالي",
+  "security.newCode": "رمز البريد الجديد",
+  "security.waitEmail": "انتظر قليلًا قبل طلب رمزين جديدين.",
+  "security.deliveryFailed": "تعذر الإرسال. لم يتغير بريدك.",
+  "security.requestFailed": "تحقق من كلمة المرور والبريد الجديد.",
+  "security.confirmFailed": "تحقق من الرمزين. إذا انتهت صلاحيتهما، أغلق النافذة وأعد المحاولة.",
   "security.sendCode": "إرسال الرمز",
   "security.sendingCode": "جارٍ الإرسال…",
   "security.codeSent": "تم إرسال الرمز! تحقق من بريدك الوارد.",
@@ -855,10 +871,16 @@ const ar: Dict = {
   "security.confirmPassword": "تأكيد كلمة المرور",
   "security.code": "رمز التحقق",
   "security.newEmail": "عنوان البريد الإلكتروني الجديد",
-  "security.passwordChanged": "تم تغيير كلمة المرور بنجاح.",
+  "security.passwordChanged": "تم تغيير كلمة المرور وإنهاء كل الجلسات. أغلق النافذة لتسجيل الدخول مجدداً.",
   "security.emailChanged": "تم تحديث البريد الإلكتروني بنجاح.",
   "security.passwordMismatch": "كلمتا المرور غير متطابقتين.",
   "security.settings": "إعدادات الأمان",
+  "security.logoutAll": "تسجيل الخروج من جميع الأجهزة",
+  "security.logoutConfirm": "تريد إنهاء جميع الجلسات بما فيها هذا الجهاز وإلغاء رموز التحقق المعلقة؟",
+  "security.logoutError": "تعذر إنهاء جميع الجلسات. حاول مجدداً.",
+  "security.limited": "محاولات كثيرة. حاول بعد ١٥ دقيقة.",
+  "security.passwordSendError": "تعذر إرسال الرمز. حاول لاحقاً.",
+  "security.passwordConfirmError": "تحقق من كلمة المرور والرمز. بعد خمس محاولات خاطئة اطلب رمزاً جديداً.",
 
   "login.loginProblems": "مشكلة في تسجيل الدخول؟",
 
@@ -881,6 +903,7 @@ const ar: Dict = {
 
   // Navigation
   "nav.admin": "الإدارة",
+  "nav.download":"حمّل تطبيقنا",
 
   // Uploads
   "upload.image": "إضافة صورة",
@@ -919,11 +942,6 @@ const ar: Dict = {
   "admin.subtitle":
     "منح صلاحية الإدارة أو سحبها، وتعطيل الحسابات، والإشراف على المحتوى.",
   "admin.gate.title": "يلزم الدخول الإداري",
-  "admin.gate.subtitle":
-    "أدخل كلمة سر الإدارة لفتح لوحة التحكّم.",
-  "admin.gate.password": "كلمة سرّ الإدارة",
-  "admin.gate.unlock": "فتح",
-  "admin.gate.invalid": "كلمة سرّ الإدارة غير صحيحة.",
   "admin.role.main": "المدير الرئيس",
   "admin.role.admin": "مدير",
   "admin.role.inactive": "موقوف",

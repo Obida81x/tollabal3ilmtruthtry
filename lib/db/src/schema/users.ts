@@ -67,6 +67,7 @@ export const passwordResetsTable = pgTable(
     id: serial("id").primaryKey(),
     userId: serial("user_id").notNull(),
     codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     consumedAt: timestamp("consumed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -86,3 +87,11 @@ export const insertUserSchema = createInsertSchema(usersTable).omit({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof usersTable.$inferSelect;
 export type PasswordReset = typeof passwordResetsTable.$inferSelect;
+
+// بداية عدادات الحماية: المفتاح بصمة مؤقتة بدل حفظ اسم الحساب أو عنوان الشبكة.
+export const authLimitsTable = pgTable("auth_limits", {
+  bucket: varchar("bucket", { length: 64 }).primaryKey(),
+  attempts: integer("attempts").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [index("auth_limits_expiry").on(table.expiresAt)]);
+// نهاية عدادات الحماية

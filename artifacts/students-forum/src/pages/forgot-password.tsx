@@ -1,3 +1,4 @@
+import { replaceLocalToken } from "@/lib/auth";
 import { useState } from "react";
 import { Link } from "wouter";
 import {
@@ -53,7 +54,7 @@ export default function ForgotPasswordPage() {
         },
       },
       {
-        onSuccess: () => setStep("done"),
+        onSuccess: () => { replaceLocalToken(); setStep("done"); },
         onError: (err) => {
           setError(err instanceof Error ? err.message : t("forgot.failed"));
         },

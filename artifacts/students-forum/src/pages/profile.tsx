@@ -1,14 +1,17 @@
+import {GoogleOptions} from "@/components/GoogleOptions";
+import {GenderRequest} from "./download";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { ArrowLeft, ArrowRight, MapPin, Calendar, Pencil, ShieldCheck, Key, Mail, UserCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetUser,
+  customFetch,
   getGetUserQueryKey,
   useUpdateMyProfile,
   getGetCurrentUserQueryKey,
 } from "@workspace/api-client-react";
-import { useAuth, useRequireAuth } from "@/lib/auth";
+import { useAuth, useRequireAuth, finishLogout, replaceLocalToken } from "@/lib/auth";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -52,11 +55,9 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const requestCode = async () => {
     setError(null); setLoading(true);
     try {
-      const res = await fetch("/api/auth/request-password-change", { method: "POST", credentials: "include" });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Failed to send code"); return; }
+      await customFetch("/api/auth/request-password-change", { method: "POST" });
       setCodeSent(true); setStep(2);
-    } catch { setError("Network error"); }
+    } catch { setError(t("security.passwordSendError")); }
     finally { setLoading(false); }
   };
 
@@ -65,20 +66,24 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     if (newPwd !== confirmPwd) { setError(t("security.passwordMismatch")); return; }
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/confirm-password-change", {
+      await customFetch("/api/auth/confirm-password-change", {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: code.trim(), newPassword: newPwd }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Failed to change password"); return; }
+      replaceLocalToken();
+      setNewPwd(""); setConfirmPwd(""); setCode("");
       setSuccess(true);
-    } catch { setError("Network error"); }
+    } catch { setError(t("security.passwordConfirmError")); }
     finally { setLoading(false); }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => {
+      if (loading) return;
+      if (success) finishLogout();
+      else onOpenChange(value);
+    }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle style={{ fontFamily: "var(--app-font-serif)" }}>{t("security.changePassword")}</DialogTitle>
@@ -124,8 +129,7 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   );
 }
 
-// ─── Change Email Dialog ──────────────────────────────────────────────────────
-
+// بداية تغيير البريد: الطلبات تستخدم نفس هوية الحساب المستخدمة في بقية التطبيق.
 function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { open: boolean; onOpenChange: (o: boolean) => void; currentEmail: string; onSuccess: () => void }) {
   const { t } = useTranslation();
   const [step, setStep] = useState<1 | 2>(1);
@@ -135,42 +139,57 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
   const [code, setCode] = useState("");
   const [success, setSuccess] = useState(false);
 
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newCode, setNewCode] = useState("");
+
+  // نمسح الحقول الحساسة عند الإغلاق ولا نخزّنها في ذاكرة المتصفح الدائمة.
   useEffect(() => {
-    if (!open) { setStep(1); setNewEmail(""); setCode(""); setError(null); setSuccess(false); }
+    if (!open) {
+      setStep(1);
+      setCurrentPassword("");
+      setNewEmail("");
+      setCode("");
+      setNewCode("");
+      setError(null);
+      setSuccess(false);
+    }
   }, [open]);
 
-  const requestCode = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(null); setLoading(true);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setLoading(true);
     try {
-      const res = await fetch("/api/auth/request-email-change", {
-        method: "POST", credentials: "include",
+      const request = step === 1;
+      const payload = request ? { newEmail: newEmail.trim(), currentPassword } : { code, newCode };
+      // لا نرسل كلمة المرور لمسار الخادم القديم إذا كانت نسخة المعاينة متصلة به.
+      const action = request ? "email-change/request" : "email-change/confirm";
+      await customFetch(`/api/auth/${action}`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newEmail: newEmail.trim() }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Failed to send code"); return; }
-      setStep(2);
-    } catch { setError("Network error"); }
-    finally { setLoading(false); }
-  };
-
-  const confirmChange = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(null); setLoading(true);
-    try {
-      const res = await fetch("/api/auth/confirm-email-change", {
-        method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: code.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Failed to change email"); return; }
-      setSuccess(true); onSuccess();
-    } catch { setError("Network error"); }
-    finally { setLoading(false); }
+      if (request) {
+        setCurrentPassword("");
+        setStep(2);
+      } else {
+        setCode("");
+        setNewCode("");
+        setSuccess(true);
+        onSuccess();
+      }
+    } catch (err) {
+      const status = err && typeof err === "object" && "status" in err ? err.status : 0;
+      if (status === 429) setError(t("security.waitEmail"));
+      else if (status === 503) setError(t("security.deliveryFailed"));
+      else setError(t(step === 1 ? "security.requestFailed" : "security.confirmFailed"));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => { if (!loading) onOpenChange(value); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle style={{ fontFamily: "var(--app-font-serif)" }}>{t("security.changeEmail")}</DialogTitle>
@@ -178,30 +197,37 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
         {success ? (
           <div className="py-6 text-center text-primary font-medium">{t("security.emailChanged")}</div>
         ) : step === 1 ? (
-          <form onSubmit={requestCode} className="space-y-4 py-2">
+          <form onSubmit={submit} className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">{t("security.step1Email")}</p>
-            <p className="text-xs text-muted-foreground">Current: <span className="font-medium">{currentEmail}</span></p>
+            <p className="text-xs text-muted-foreground"><span className="font-medium">{currentEmail}</span></p>
             <div>
               <Label>{t("security.newEmail")}</Label>
               <Input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required autoFocus />
             </div>
+            <div>
+              <Label htmlFor="current-password">{t("security.currentPassword")}</Label>
+              <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} required />
+            </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+              <Button type="button" disabled={loading} variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
               <Button type="submit" disabled={loading}>{loading ? t("security.sendingCode") : t("security.sendCode")}</Button>
             </DialogFooter>
           </form>
         ) : (
-          <form onSubmit={confirmChange} className="space-y-4 py-2">
+          <form onSubmit={submit} className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">{t("security.step2Email")}</p>
-            <p className="text-xs text-primary">{t("security.codeSent")}</p>
             <div>
-              <Label>{t("security.code")}</Label>
-              <Input value={code} onChange={e => setCode(e.target.value)} required autoFocus inputMode="numeric" maxLength={6} />
+              <Label htmlFor="old-code">{t("security.oldCode")}</Label>
+              <Input id="old-code" pattern="[0-9]{6}" value={code} onChange={e => setCode(e.target.value)} required autoFocus inputMode="numeric" maxLength={6} />
+            </div>
+            <div>
+              <Label htmlFor="new-code">{t("security.newCode")}</Label>
+              <Input id="new-code" pattern="[0-9]{6}" value={newCode} onChange={e => setNewCode(e.target.value)} required inputMode="numeric" maxLength={6} />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+              <Button type="button" disabled={loading} variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
               <Button type="submit" disabled={loading}>{loading ? "…" : t("security.changeEmail")}</Button>
             </DialogFooter>
           </form>
@@ -210,6 +236,8 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
     </Dialog>
   );
 }
+
+// نهاية تغيير البريد
 
 // ─── Apply to Admin Dialog ────────────────────────────────────────────────────
 
@@ -302,12 +330,29 @@ export default function ProfilePage() {
   });
   const updateProfile = useUpdateMyProfile();
 
+  // بداية الخروج الشامل: لا نمسح الجلسة المحلية قبل تأكيد الخادم.
+  const [ending, setEnding] = useState(false);
+  const [endError, setEndError] = useState(false);
+  const logoutAll = async () => {
+    if (ending || !window.confirm(t("security.logoutConfirm"))) return;
+    setEnding(true);
+    setEndError(false);
+    try {
+      await customFetch("/api/auth/logout-all", { method: "POST" });
+      finishLogout();
+    } catch {
+      setEndError(true);
+      setEnding(false);
+    }
+  };
+  // نهاية الخروج الشامل
+
   const isOwn = !!me && !!user && me.id === user.id;
   const BackIcon = lang === "ar" ? ArrowRight : ArrowLeft;
 
   // Edit profile dialog
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ displayName: "", email: "", country: "", bio: "", avatarUrl: "" });
+  const [form, setForm] = useState({ displayName: "", country: "", bio: "", avatarUrl: "" });
   const [error, setError] = useState<string | null>(null);
 
   // Security dialogs
@@ -317,7 +362,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (open && user) {
-      setForm({ displayName: user.displayName ?? "", email: user.email ?? "", country: user.country ?? "", bio: user.bio ?? "", avatarUrl: user.avatarUrl ?? "" });
+      setForm({ displayName: user.displayName ?? "", country: user.country ?? "", bio: user.bio ?? "", avatarUrl: user.avatarUrl ?? "" });
       setError(null);
     }
   }, [open, user]);
@@ -325,7 +370,7 @@ export default function ProfilePage() {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
     updateProfile.mutate(
-      { data: { displayName: form.displayName.trim(), email: form.email.trim() || undefined, country: form.country.trim() || null, bio: form.bio.trim() || null, avatarUrl: form.avatarUrl.trim() || null } },
+      { data: { displayName: form.displayName.trim(), country: form.country.trim() || null, bio: form.bio.trim() || null, avatarUrl: form.avatarUrl.trim() || null } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetUserQueryKey(id) });
@@ -401,17 +446,23 @@ export default function ProfilePage() {
                     {t("security.settings")}
                   </h2>
                   <div className="flex flex-wrap gap-3">
+                    <GenderRequest gender={user.gender}/>
+                    <GoogleOptions mode="link"/>
                     <Button variant="outline" size="sm" className="gap-2" onClick={() => setPwdOpen(true)} data-testid="button-change-password">
                       <Key className="h-4 w-4" /> {t("security.changePassword")}
                     </Button>
                     <Button variant="outline" size="sm" className="gap-2" onClick={() => setEmailOpen(true)} data-testid="button-change-email">
                       <Mail className="h-4 w-4" /> {t("security.changeEmail")}
                     </Button>
+                    <Button type="button" variant="outline" size="sm" disabled={ending} onClick={logoutAll} data-testid="logout-all">
+                      {t("security.logoutAll")}
+                    </Button>
                   </div>
+                  {endError && <p role="alert" className="text-sm text-destructive">{t("security.logoutError")}</p>}
                   <p className="text-xs text-muted-foreground mt-3">
-                    {user.email && (
+                    {me?.email && (
                       <span className="flex items-center gap-1">
-                        <UserCheck className="h-3 w-3" /> {user.email}
+                        <UserCheck className="h-3 w-3" /> {me?.email}
                       </span>
                     )}
                   </p>
@@ -460,7 +511,7 @@ export default function ProfilePage() {
         <ChangeEmailDialog
           open={emailOpen}
           onOpenChange={setEmailOpen}
-          currentEmail={user?.email ?? ""}
+          currentEmail={me?.email ?? ""}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: getGetUserQueryKey(id) });
             queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
