@@ -1,5 +1,5 @@
 import { replaceLocalToken } from "@/lib/auth";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   useRegister,
@@ -52,13 +52,52 @@ export default function RegisterPage() {
   const [code,setCode]=useState("");
   const [sending,setSending]=useState(false);
   const ar=lang==="ar";
+  const [deliveryError, setDeliveryError] = useState("");
+  const [remaining, setRemaining] = useState(0);
+  const codeField = useRef<HTMLInputElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setRemaining(remaining - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [remaining]);
+  useEffect(() => {
+    if (deliveryError || challenge) feedback.current?.scrollIntoView({block:"center"});
+    if (challenge && !deliveryError) codeField.current?.focus({preventScroll:true});
+  }, [challenge, deliveryError]);
   async function sendCode(){
-    setError(null);setSending(true);
-    try{
-      const r=await fetch("/api/auth/register/code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:form.email.trim()})});
-      if(!r.ok) {setError(r.status===429?(ar?"انتظر قبل طلب رمز آخر.":"Please wait before retrying."):(ar?"تعذر إرسال الرمز. تأكد من البريد أو حاول لاحقاً.":"Check the address or retry later."));return}
-      setChallenge((await r.json()).challenge);setCode("");
-    }catch{setError(ar?"تعذر الاتصال":"Connection failed")}finally{setSending(false)}
+    if (sending || remaining || register.isPending) return;
+    setError(null);
+    setDeliveryError("");
+    setSending(true);
+    try {
+      const r = await fetch("/api/auth/register/code", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({email:form.email.trim()}),
+      });
+      if (r.status === 429) {
+        setRemaining(60);
+        setDeliveryError(ar ? "طلبات كثيرة. انتظر دقيقة، وإذا تكرر التنبيه انتظر 15 دقيقة." : "Too many attempts. Wait a minute, or 15 minutes if this continues.");
+        return;
+      }
+      if (r.status === 400) {
+        setDeliveryError(ar ? "راجع كتابة عنوان البريد الإلكتروني." : "Check your email address.");
+        return;
+      }
+      if (!r.ok) {
+        setDeliveryError(ar ? "تعذر إرسال الرمز من خدمة البريد. حاول لاحقًا." : "Email service unavailable. Please try later.");
+        return;
+      }
+      const data = await r.json();
+      if (!data?.challenge || typeof data.challenge !== "string") throw new Error();
+      setChallenge(data.challenge);
+      setCode("");
+      setRemaining(60);
+    } catch {
+      setDeliveryError(ar ? "تعذّر تأكيد الإرسال. تأكد من الاتصال وحاول بعد دقيقة." : "Could not confirm sending. Check your connection and retry in a minute.");
+    } finally {
+      setSending(false);
+    }
   }
   // نهاية إرسال الرمز
   const handleSubmit = (e: React.FormEvent) => {
@@ -68,6 +107,7 @@ export default function RegisterPage() {
       setError(t("register.selectGender"));
       return;
     }
+    if(sending || register.isPending) return;
     if(!challenge){void sendCode();return}
     register.mutate(
       {
@@ -160,7 +200,7 @@ export default function RegisterPage() {
                   id="email"
                   type="email"
                   value={form.email}
-                  disabled={sending} onChange={(e) => {setChallenge("");setCode("");setForm({ ...form, email: e.target.value })}}
+                  disabled={sending} onChange={(e) => {setChallenge("");setCode("");setDeliveryError("");setRemaining(0);setForm({ ...form, email: e.target.value })}}
                   placeholder={t("register.emailPlaceholder")}
                   maxLength={254}
                   required
@@ -172,9 +212,23 @@ export default function RegisterPage() {
                 </p>
               </div>
               <div>
-                <div className="grid gap-2 mb-4">
-                  <Button type="button" variant="outline" disabled={sending||!form.email} onClick={sendCode}>{sending?"…":challenge?(ar?"إعادة إرسال الرمز":"Resend code"):(ar?"إرسال رمز التحقق":"Send verification code")}</Button>
-                  {challenge&&<label>{ar?"أدخل الرمز المرسل إلى بريدك خلال عشر دقائق":"Enter the emailed code within ten minutes"}<Input required dir="ltr" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label>}
+                <div ref={feedback} className="grid gap-2 mb-4 min-w-0">
+                  <Button type="button" variant="outline" disabled={sending || register.isPending || !form.email.trim() || remaining > 0} onClick={sendCode}>
+                    {sending ? (ar ? "جارٍ الإرسال…" : "Sending…")
+                      : remaining ? (ar ? `إعادة الإرسال بعد ${remaining} ث` : `Retry in ${remaining}s`)
+                      : challenge ? (ar ? "إعادة إرسال الرمز" : "Resend code")
+                      : (ar ? "إرسال رمز التحقق" : "Send verification code")}
+                  </Button>
+                  {deliveryError && <p role="alert" className="text-sm text-destructive">{deliveryError}</p>}
+                  {challenge && <>
+                    <div role="status" className="rounded-xl bg-muted p-3 text-sm leading-6">
+                      {ar ? "تم إرسال الرمز إلى" : "Code sent to"}
+                      <bdi dir="ltr" className="block font-semibold break-all">{form.email.trim()}</bdi>
+                      {ar ? "تأكد من العنوان وافحص البريد غير المرغوب فيه. ابحث عن «تأكيد بريدك في مجتمع طلبة العلم». استخدم آخر رمز خلال 10 دقائق." : "Check the address and spam folder. Use the latest code within 10 minutes."}
+                    </div>
+                    <Label htmlFor="signup-code">{ar ? "رمز التحقق" : "Verification code"}</Label>
+                    <Input id="signup-code" ref={codeField} required dir="ltr" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e)=>setCode(e.target.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)))}/>
+                  </>}
                 </div>
                 <Label htmlFor="password">{t("register.password")}</Label>
                 <Input
@@ -243,7 +297,7 @@ export default function RegisterPage() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={register.isPending}
+                disabled={register.isPending || sending || (!challenge && remaining > 0)}
                 data-testid="button-register-submit"
               >
                 {register.isPending
