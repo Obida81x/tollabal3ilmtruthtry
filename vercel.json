@@ -5,16 +5,20 @@
   "framework": null,
   "rewrites": [
     {
-      "source": "/sitemap.xml",
-      "destination": "https://tollabal3ilm-api.onrender.com/api/sitemap.xml"
-    },
-    {
       "source": "/api/:path*",
       "destination": "https://tollabal3ilm-api.onrender.com/api/:path*"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/download",
+      "destination": "/download.html"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/app.html"
     }
   ],
   "headers": [

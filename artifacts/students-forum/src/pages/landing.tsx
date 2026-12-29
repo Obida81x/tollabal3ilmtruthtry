@@ -15,9 +15,9 @@ export default function LandingPage() {
   const [, setLocation] = useLocation();
   const { t, lang } = useTranslation();
   useSEO({
-    titleAr: "مجتمع طلاب العلم الشرعي | منهج السلف الصالح",
-    titleEn: "Students of Islamic Law | Tollabal3ilm Community",
-    descAr: "منصة مجتمع طلاب العلم الشرعي على منهج السلف الصالح — فتاوى ودروس وكتب ومجالس علمية مع العلماء",
+    titleAr: "مجتمع طلبة العلم | دروس ومجالس وكتب شرعية",
+    titleEn: "مجتمع طلبة العلم | Tollab Al3ilm Community",
+    descAr: "مجتمع طلبة العلم منصة عربية لطلاب العلم الشرعي على منهج السلف الصالح. انضم إلى حلقات النقاش، وتابع المجالس المباشرة، وتصفّح المكتبة والفتاوى.",
     descEn: "Islamic knowledge community following the Salafi methodology — fatwas, lessons, books and live scholarly sessions",
     path: "/",
   });
@@ -78,7 +78,7 @@ export default function LandingPage() {
             style={{ fontFamily: "var(--app-font-serif)" }}
             data-testid="text-hero-arabic"
           >
-            {t("ar.majlisFull")}
+            مجتمع طلبة العلم
           </div>
           <h1
             className="text-3xl sm:text-4xl lg:text-6xl font-bold leading-[1.5] text-foreground"
