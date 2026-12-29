@@ -55,14 +55,14 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="px-6 lg:px-10 py-5 flex items-center justify-between max-w-7xl mx-auto">
+      <header className="px-3 sm:px-6 lg:px-10 py-5 gap-2 flex-wrap flex items-center justify-between max-w-7xl mx-auto">
         <Logo />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:gap-1">
           <LanguageToggle />
-          <Button asChild variant="ghost" data-testid="button-landing-login">
+          <Button asChild variant="ghost" className="max-sm:px-1 max-sm:text-xs" data-testid="button-landing-login">
             <Link href="/login">{t("common.signIn")}</Link>
           </Button>
-          <Button asChild data-testid="button-landing-register">
+          <Button asChild className="max-sm:px-2 max-sm:text-xs" data-testid="button-landing-register">
             <Link href="/register">{t("common.createAccount")}</Link>
           </Button>
         </div>
@@ -70,7 +70,7 @@ export default function LandingPage() {
 
       <section className="relative px-6 lg:px-10 pt-12 pb-24 overflow-hidden">
         <div className="absolute inset-0 pointer-events-none">
-          <GeometricPattern opacity={0.07} />
+          <GeometricPattern opacity={0.035} />
         </div>
         <div className="relative max-w-5xl mx-auto text-center">
           <div
@@ -81,7 +81,7 @@ export default function LandingPage() {
             {t("ar.majlisFull")}
           </div>
           <h1
-            className="text-4xl lg:text-6xl leading-tight text-foreground"
+            className="text-3xl sm:text-4xl lg:text-6xl font-bold leading-[1.5] text-foreground"
             style={{ fontFamily: "var(--app-font-serif)" }}
             data-testid="text-hero-title"
           >
@@ -96,7 +96,7 @@ export default function LandingPage() {
           </p>
           <ArabesqueDivider className="my-10 max-w-md mx-auto" />
           <div className="flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className="gap-2" data-testid="button-hero-join">
+            <Button asChild size="lg" className="gap-2 bg-[#ffba08] text-[#003d39] border-transparent font-bold" data-testid="button-hero-join">
               <Link href="/register">
                 {t("landing.enterMajlis")}{" "}
                 <ArrowRight className={lang === "ar" ? "h-4 w-4 rotate-180" : "h-4 w-4"} />

@@ -57,16 +57,16 @@ export default function DownloadPage() {
         </Link>
         <LanguageToggle />
       </header>
-      <section className="relative overflow-hidden rounded-3xl bg-[#113c35] px-6 py-10 text-center text-[#fff8df]">
+      <section className="relative overflow-hidden rounded-3xl bg-[#003d39] px-6 py-10 text-center text-[#fff5e6]">
         <div className="pointer-events-none absolute inset-0 brightness-[3]">
           <GeometricPattern opacity={0.24} />
         </div>
         <div className="relative">
           <img
-            className="mx-auto rounded-2xl shadow-xl"
+            className="mx-auto rounded-2xl shadow-xl ring-1 ring-white/20"
             width="80"
             height="80"
-            src="/icon-192.png"
+            src="/icon-192.png?v=2"
             alt=""
           />
           <h1
@@ -88,7 +88,7 @@ export default function DownloadPage() {
             <Smartphone /> Android
           </h2>
           <p className="text-muted-foreground text-sm">
-            Android 8+ · APK · 1.0.0
+            Android 8+ · APK · 1.1.0
           </p>
           <Button asChild className="w-full gap-2">
             <a href="/Tollab.apk" download>
