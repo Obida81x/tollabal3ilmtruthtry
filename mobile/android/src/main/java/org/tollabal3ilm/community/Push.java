@@ -25,6 +25,7 @@ public final class Push extends FirebaseMessagingService {
     private static long registeredAt;
     public void onNewToken(String token){registeredCookie=null;sync(this);}
     static void sync(Context ctx){
+        if(com.google.firebase.FirebaseApp.getApps(ctx).isEmpty())return;
         if(!ctx.getSystemService(NotificationManager.class).areNotificationsEnabled())return;
         String cookie=CookieManager.getInstance().getCookie(URL_PATH);
         if(cookie==null||!cookie.contains("sid="))return;
