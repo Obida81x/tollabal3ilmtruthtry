@@ -75,3 +75,10 @@ serviceAccount*.json
 *.log
 .test-tools
 # نهاية حماية الملفات المحلية، لا تؤثر القواعد على ملفات سبق تتبعها
+
+# ملفات البناء ومعلومات الربط المحلية
+google-services.json
+.gradle/
+local.properties
+mobile/android/build/
+recover/

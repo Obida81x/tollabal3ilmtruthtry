@@ -1,3 +1,4 @@
+import {subscribe} from "../lib/push";
 import { Router, type RequestHandler } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -98,6 +99,7 @@ router.post("/visit", async (req, res) => {
   res.sendStatus(204);
 });
 router.use("/hub", requireUser);
+router.post("/hub/push",subscribe);
 // بداية التنبيهات في الخلفية. لا نحتسب الفحص زيارة ولا نرسل معلومات عن الأشخاص.
 const incomingMessages=(me:number)=>sql` SELECT 'dm' AS kind,d.sender_id AS target,u.display_name AS name,max(d.created_at) AS at FROM direct_messages d JOIN users u ON u.id=d.sender_id AND u.is_active AND u.gender=d.section JOIN users self ON self.id=d.recipient_id AND self.gender=d.section
  WHERE d.recipient_id=${me} AND NOT EXISTS (SELECT FROM member_blocks WHERE (owner_id=${me} AND peer_id=u.id) OR (peer_id=${me} AND owner_id=u.id)) GROUP BY d.sender_id,u.display_name
@@ -105,12 +107,18 @@ const incomingMessages=(me:number)=>sql` SELECT 'dm' AS kind,d.sender_id AS targ
 `
 router.get("/hub/mobile",async(req,res)=>{
  const me=req.userId!;
- const result=await db.execute(sql`SELECT kind,max(at) AS latest FROM (${incomingMessages(me)}) incoming GROUP BY kind`)
- const prefs=await db.execute(sql`SELECT seen_at FROM member_preferences WHERE user_id=${me}`)
- const seen=prefs.rows[0]?.seen_at
+ // قراءة واحدة تعيد صفاً واحداً فقط حتى عند غياب الرسائل.
+ const result=await db.execute(sql`
+   SELECT max(at) FILTER (WHERE kind='dm') AS dm,
+          max(at) FILTER (WHERE kind='group') AS room,
+          (SELECT seen_at FROM member_preferences WHERE user_id=${me}) AS seen
+   FROM (${incomingMessages(me)}) incoming`)
+ const row=result.rows[0]!
+ const alerts=[]
+ if(row.dm)alerts.push({kind:"dm",at:new Date(String(row.dm)).getTime()})
+ if(row.room)alerts.push({kind:"group",at:new Date(String(row.room)).getTime()})
  res.set("Cache-Control","private, no-store").json({
-  account:me,seen:seen?new Date(String(seen)).getTime():0,
-  alerts:result.rows.map(r=>({kind:r.kind,at:new Date(String(r.latest)).getTime()}))
+  account:me,seen:row.seen?new Date(String(row.seen)).getTime():0,alerts
  })
 })
 // نهاية التنبيهات في الخلفية

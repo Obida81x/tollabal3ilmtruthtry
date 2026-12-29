@@ -16,7 +16,7 @@ import java.util.Arrays;
 
 // بداية التطبيق. نحتفظ بجلسة الموقع في مخزن ملفات الارتباط الخاص بالتطبيق.
 public final class MainActivity extends Activity {
-    private static final String SITE="https://tollabal3ilmtruthtry-api-server.vercel.app";
+    static final String SITE="https://tollabal3ilmtruthtry-api-server.vercel.app";
     private WebView web;
     private ValueCallback<Uri[]> upload;
     private PermissionRequest recording;
@@ -45,9 +45,11 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString()+" TollabMobile/5");
+        s.setUserAgentString(s.getUserAgentString()+" TollabMobile/"+BuildConfig.VERSION_CODE);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient(){
+            public void doUpdateVisitedHistory(WebView w,String url,boolean reload){if(internal(Uri.parse(url)))Push.sync(MainActivity.this);}
+            public void onPageFinished(WebView w,String url){if(internal(Uri.parse(url)))Push.sync(MainActivity.this);}
             public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
                 if(!req.isForMainFrame())return false;
                 Uri u=req.getUrl();
@@ -159,6 +161,7 @@ public final class MainActivity extends Activity {
     }
     public void onRequestPermissionsResult(int code,String[] perms,int[] results){
         super.onRequestPermissionsResult(code,perms,results);
+        if(code==13)Push.sync(this);
         if(code==12){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)offerVoice();else doneVoice(false,"permission");}
         if(code==11)finishAudio(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);
     }
@@ -187,18 +190,54 @@ public final class MainActivity extends Activity {
         if(scheduler.getPendingJob(JOB)==null)scheduler.schedule(new JobInfo.Builder(JOB,new ComponentName(this,Alerts.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(15*60*1000L).build());
     }
-    public static final class Alerts extends JobService {
+    public static final class Refresh extends Alerts {}
+    public static class Alerts extends JobService {
+        private static final Object lock=new Object();
+        // فحص يومي لصفحة الإصدار الرسمية من دون إرسال بيانات الجلسة
+        private void checkRelease(NotificationManager manager, SharedPreferences prefs){
+            long now=System.currentTimeMillis();
+            long checked=prefs.getLong("checked",0);
+            if(now>=checked&&now-checked<86400000L)return;
+            HttpsURLConnection c=null;
+            try{
+                c=(HttpsURLConnection)new URL(SITE+"/android-release.json").openConnection();
+                c.setInstanceFollowRedirects(false);c.setConnectTimeout(5000);c.setReadTimeout(5000);
+                if(c.getResponseCode()!=200)return;
+                byte[] bytes=new byte[1024];int size=0;
+                try(InputStream in=c.getInputStream()){
+                    while(size<bytes.length){
+                        int n=in.read(bytes,size,bytes.length-size);
+                        if(n<0)break;
+                        size+=n;
+                    }
+                }
+                if(size==bytes.length)return;
+                int code=new JSONObject(new String(bytes,0,size,"UTF-8")).getInt("code");
+                if(code>Math.max(BuildConfig.VERSION_CODE,prefs.getInt("announced",0))){
+                    manager.createNotificationChannel(new NotificationChannel("updates","تحديث التطبيق",NotificationManager.IMPORTANCE_DEFAULT));
+                    PendingIntent open=PendingIntent.getActivity(this,72,new Intent(Intent.ACTION_VIEW,Uri.parse(SITE+"/download")),PendingIntent.FLAG_IMMUTABLE);
+                    manager.notify(8037,new Notification.Builder(this,"updates").setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle("تحديث مجتمع طلبة العلم").setContentText("يتوفر إصدار أحدث. اضغط لفتح صفحة التحميل.")
+                        .setAutoCancel(true).setContentIntent(open).build());
+                    prefs.edit().putInt("announced",code).apply();
+                }
+                prefs.edit().putLong("checked",now).apply();
+            }catch(Exception ignored){/* نعيد المحاولة عند الفحص التالي */}
+            finally{if(c!=null)c.disconnect();}
+        }
         private volatile Thread current;
         public boolean onStartJob(JobParameters params){
             NotificationManager manager=getSystemService(NotificationManager.class);
             if(!manager.areNotificationsEnabled())return false;
             final String endpoint=SITE+"/api/hub/mobile";
             String cookie=CookieManager.getInstance().getCookie(endpoint);
-            if(cookie==null||!cookie.contains("sid="))return false;
+
             current=new Thread(()->{
                 Thread job=Thread.currentThread();
                 HttpsURLConnection conn=null;
                 try{
+                    if(params.getJobId()==JOB)checkRelease(manager,getSharedPreferences(CHANNEL,MODE_PRIVATE));
+                    if(current!=job||cookie==null||!cookie.contains("sid="))return;
                     conn=(HttpsURLConnection)new URL(endpoint).openConnection();
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);conn.setReadTimeout(18000);
@@ -211,6 +250,7 @@ public final class MainActivity extends Activity {
                     }
                     JSONObject data=new JSONObject(body.toString());
                     SharedPreferences prefs=getSharedPreferences(CHANNEL,MODE_PRIVATE);
+                    synchronized(lock){
                     String key="last-"+data.getInt("account");
                     long last=Math.max(prefs.getLong(key,prefs.getLong("since",System.currentTimeMillis())),data.optLong("seen",0));
                     JSONArray alerts=data.getJSONArray("alerts");
@@ -235,6 +275,7 @@ public final class MainActivity extends Activity {
                           .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(action).setAutoCancel(true).build());
                     }
                     prefs.edit().putLong(key,next).apply();
+                    }
                 }catch(Exception ignored){ /* المحاولة التالية لا تتجاوز آخر تنبيه ناجح */ }
                 finally{
                     if(conn!=null)conn.disconnect();
@@ -255,7 +296,7 @@ public final class MainActivity extends Activity {
     // نهاية متابعة الرسائل
     public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     protected void onPause(){if(nativeRecorder!=null)doneVoice(false,"cancel");CookieManager.getInstance().flush();web.onPause();super.onPause();}
-    protected void onResume(){super.onResume();getSystemService(NotificationManager.class).cancel(JOB);web.onResume();}
+    protected void onResume(){super.onResume();getSystemService(NotificationManager.class).cancel(JOB);web.onResume();Push.sync(this);}
     protected void onDestroy(){doneVoice(false,"cancel");finishAudio(false);if(upload!=null)upload.onReceiveValue(null);web.destroy();super.onDestroy();}
 }
 // نهاية التطبيق

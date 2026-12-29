@@ -37,6 +37,7 @@ nodemailer.createTransport = () => ({
 const bundle = await build({
   stdin: {
     contents: `
+    export {notifyDevices} from "./src/lib/push";
     export {default as quizzes} from './src/routes/tests';
     export {default as google} from './src/routes/google';
     export {default as stories} from './src/routes/stories';
@@ -84,7 +85,7 @@ const fixture = {};
 const logs = [];
 const pino = require("pino");
 let googleIdentity={email:'enrollment-test@gmail.com',sub:'demo',email_verified:true};
-const fakeGoogle={OAuth2Client:class {
+const fakeGoogle={GoogleAuth:class {async getAccessToken(){return "test"}},OAuth2Client:class {
  generateAuthUrl({state}){return "https://example.test/?state="+state}
  async getToken(){return {tokens:{id_token:'mock'}}}
  async verifyIdToken(){return {getPayload:()=>googleIdentity}}
@@ -156,6 +157,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   const launchSQL=await readFile("../../lib/db/migrations/launch.sql","utf8");
   await pg.exec("CREATE TABLE meetings (id serial PRIMARY KEY, title text, kind text,scheduled_for timestamptz,created_at timestamptz DEFAULT now())");
   await pg.exec(launchSQL);
+  await pg.exec(await readFile("../../lib/db/migrations/mobile-push.sql","utf8"));
   await pg.exec("CREATE TABLE stories(id serial primary key,user_id int,content text,image_url text,video_url text,created_at timestamptz default now(),expires_at timestamptz)");
   const social=await readFile("../../lib/db/migrations/social.sql","utf8");
   await pg.exec(social);
@@ -415,6 +417,45 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     (await http("/users", undefined, headers)).status;
   const lastCode = () => mail.at(-1).text.match(/[0-9]{6}/)[0];
 
+  delete process.env.FCM_PROJECT_ID;
+  await t.test("الجهاز يتبع الجلسة ويُلغى عند الخروج",async()=>{
+    const path="/hub/push", token="X".repeat(100);
+    assert.equal((await http(path,{token})).status,401);
+    const a=await login();
+    assert.equal((await http(path,{token},a.cookie)).status,503);
+    process.env.FCM_PROJECT_ID="offline-test";
+    try{
+      assert.equal((await http(path,{token:"short"},a.cookie)).status,400);
+      for(const value of [token,token,token+"Z"])
+        assert.equal((await http(path,{token:value},a.cookie)).status,204);
+      assert.deepEqual((await pg.query("SELECT device_token FROM mobile_push")).rows,[{device_token:token+"Z"}]);
+      // محاكاة الإرسال دون اتصال بخدمات Google أو استخدام مفاتيح حقيقية
+      const original=globalThis.fetch;
+      const sent=[];
+      try{
+        globalThis.fetch=async(url,options)=>{
+          sent.push(JSON.parse(options.body).message);
+          return new Response("{}");
+        };
+        await pg.exec("INSERT INTO users(id,username,gender) VALUES (9801,'pushsender','male'),(9802,'othersection','female')");
+        await fixture.exports.notifyDevices(9801,{peer:1});
+        assert.equal(sent.length,1);
+        assert.deepEqual(sent[0].data,{event:"refresh"});
+        assert.equal(sent[0].notification,undefined);
+        assert.equal(sent[0].token,token+"Z");
+        await fixture.exports.notifyDevices(9802,{peer:1});
+        await pg.exec("INSERT INTO member_blocks(owner_id,peer_id) VALUES(1,9801)");
+        await fixture.exports.notifyDevices(9801,{peer:1});
+        assert.equal(sent.length,1);
+      }finally{
+        globalThis.fetch=original;
+        await pg.exec("DELETE FROM member_blocks WHERE peer_id=9801; DELETE FROM users WHERE id IN (9801,9802)");
+      }
+      await http("/auth/logout",{},a.cookie);
+      assert.equal((await pg.query("SELECT * FROM mobile_push")).rows.length,0);
+      assert.equal((await http(path,{token},a.bearer)).status,401);
+    }finally{delete process.env.FCM_PROJECT_ID}
+  });
   await t.test("عرض التعليقات وإضافتها بجلسة حقيقية من قاعدة فارغة",async()=>{
     await pg.exec("INSERT INTO posts(id,user_id,content) VALUES(1,1,'test')");
     const path="/posts/1/comments",me=await login();
@@ -755,6 +796,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http("/hub/case",{...report,kind:"deletion",target:3},b)).status,201);
     await http("/hub/save",{id:1,on:true},b);
     await pg.exec(launchSQL);
+  await pg.exec(await readFile("../../lib/db/migrations/mobile-push.sql","utf8"));
     const result=(await http("/hub",undefined,b)).data;
     assert.deepEqual(result.saved,[1]);assert.ok(result.deletion);
     assert.equal((await http("/hub/admin/review",{...decision,id:result.deletion},a)).status,409);

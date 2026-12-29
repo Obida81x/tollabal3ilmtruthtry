@@ -1,3 +1,4 @@
+import {notifyDevices} from "../lib/push";
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -86,6 +87,7 @@ async function thread(
     res.sendStatus(403);
     return;
   }
+  if(writing)void notifyDevices(me,{peer});
   res.status(writing ? 201 : 200).json(result);
 }
 export default router;
