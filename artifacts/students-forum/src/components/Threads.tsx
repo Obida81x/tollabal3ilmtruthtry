@@ -1,3 +1,4 @@
+import {SharedText} from "./SocialTools";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
@@ -343,7 +344,7 @@ function Thread({ group, id }: { group: boolean; id: number }) {
                 m.audioUrl && <Media src={m.audioUrl} kind="audio" />
               )}
               <p dir="auto" className="whitespace-pre-wrap">
-                {m.content}
+                <SharedText text={m.content}/>
               </p>
               <time className="block opacity-80 text-[11px] text-end">
                 {new Date(m.createdAt).toLocaleString(ar ? "ar" : "en", {

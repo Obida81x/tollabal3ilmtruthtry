@@ -1,3 +1,4 @@
+import {SharedText} from "./SocialTools";
 import { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
@@ -222,7 +223,7 @@ export function StoryTray() {
                   {paused ? <Play /> : <Pause />}
                 </button>
               )}
-              <Share path={"/home?story=" + id} />
+              <Share onOpen={()=>{stop(true);media.current?.pause()}} path={"/home?story=" + id} />
             </div>
             <div
               key={id}
@@ -264,7 +265,7 @@ export function StoryTray() {
                   className="text-center leading-loose text-xl whitespace-pre-wrap [overflow-wrap:anywhere]"
                   dir="auto"
                 >
-                  {s.content}
+                  <SharedText text={s.content}/>
                 </p>
               </div>
             </div>

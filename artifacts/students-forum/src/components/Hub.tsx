@@ -61,7 +61,7 @@ export function Gate({ children }: { children: ReactNode }) {
         </Link>
       </main>
     );
-  return <>{children}{user&&<Incoming key={user.id} path={path}/>}</>;
+  return <><UpdateNotice path={path}/>{children}{user&&<Incoming key={user.id} path={path}/>}</>;
 }
 function Incoming({path}:{path:string}){
  const {data}=useHub(true),last=useRef<string|undefined>(undefined),[href,set]=useState("")
@@ -619,3 +619,15 @@ export function Review() {
   );
 }
 // نهاية الإشراف
+
+// بداية إشعار الإصدار لأصحاب النسخ القديمة
+function UpdateNotice({path}:{path:string}){
+ const version=Number(navigator.userAgent.match(/TollabMobile\/(\d+)/)?.[1])
+ const [hidden,hide]=useState(()=>{try{return Number(localStorage.getItem("next-update-5"))>Date.now()}catch{return false}})
+ if(!version||version>=5||hidden||path==="/download")return null
+ return <aside dir="rtl" role="status" className="fixed top-3 inset-x-3 max-w-md mx-auto rounded-2xl shadow-xl text-white bg-[#004f46] z-[60] p-4">
+ <strong>تحديث جديد · 1.4.0</strong>
+ <p className="my-2 text-sm">حدّث التطبيق لتصلك تنبيهات الخاص والحلقات في الخلفية.</p>
+ <div className="flex gap-5 items-center"><a className="bg-white text-primary rounded-xl px-4 py-2 font-bold" href="/Tollab.apk" download>تنزيل التحديث</a>
+ <button onClick={()=>{hide(true);try{localStorage.setItem("next-update-5",String(Date.now()+86400000))}catch{}}}>ذكّرني غدًا</button></div></aside>
+}

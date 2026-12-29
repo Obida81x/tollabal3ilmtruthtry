@@ -1,5 +1,10 @@
 package org.tollabal3ilm.community;
 import android.app.*;
+import android.app.job.*;
+import java.io.*;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -40,7 +45,7 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString()+" TollabMobile/4");
+        s.setUserAgentString(s.getUserAgentString()+" TollabMobile/5");
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
@@ -81,7 +86,8 @@ public final class MainActivity extends Activity {
             public void onPermissionRequestCanceled(PermissionRequest req){if(recording==req)recording=null;}
         });
         web.setDownloadListener((url,ua,cd,mime,size)->external(Uri.parse(url)));
-        web.loadUrl(SITE+"/");
+        scheduleAlerts();
+        web.loadUrl(SITE+("org.tollab.MESSAGES".equals(getIntent().getAction())?"/messages":"/"));
     }
     // بداية مسجّل الهاتف. لا نضيف جسراً عاماً إلى صفحات الويب.
     private android.media.MediaRecorder nativeRecorder;
@@ -165,9 +171,91 @@ public final class MainActivity extends Activity {
         }
     }
     // نهاية اختيار الملفات
+    // بداية متابعة الرسائل. لا ننقل نصوص الرسائل أو أسماء أصحابها إلى شاشة القفل.
+    private static final int JOB=8035;
+    private static final String CHANNEL="messages",PERMISSION="android.permission.POST_NOTIFICATIONS";
+    private void scheduleAlerts(){
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"رسائل الخاص والحلقات",NotificationManager.IMPORTANCE_DEFAULT));
+        SharedPreferences prefs=getSharedPreferences(CHANNEL,MODE_PRIVATE);
+        if(!prefs.contains("since"))prefs.edit().putLong("since",System.currentTimeMillis()).apply();
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(PERMISSION)!=PackageManager.PERMISSION_GRANTED&&!prefs.getBoolean("asked",false)){
+            prefs.edit().putBoolean("asked",true).apply();
+            requestPermissions(new String[]{PERMISSION},13);
+        }
+        JobScheduler scheduler=getSystemService(JobScheduler.class);
+        if(scheduler.getPendingJob(JOB)==null)scheduler.schedule(new JobInfo.Builder(JOB,new ComponentName(this,Alerts.class))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(15*60*1000L).build());
+    }
+    public static final class Alerts extends JobService {
+        private volatile Thread current;
+        public boolean onStartJob(JobParameters params){
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            if(!manager.areNotificationsEnabled())return false;
+            final String endpoint=SITE+"/api/hub/mobile";
+            String cookie=CookieManager.getInstance().getCookie(endpoint);
+            if(cookie==null||!cookie.contains("sid="))return false;
+            current=new Thread(()->{
+                Thread job=Thread.currentThread();
+                HttpsURLConnection conn=null;
+                try{
+                    conn=(HttpsURLConnection)new URL(endpoint).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);conn.setReadTimeout(18000);
+                    conn.setUseCaches(false);conn.setRequestProperty("Cookie",cookie);
+                    if(conn.getResponseCode()!=200)return;
+                    StringBuilder body=new StringBuilder();
+                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(conn.getInputStream(),"UTF-8"))){
+                        String line;
+                        while((line=reader.readLine())!=null){body.append(line);if(body.length()>65536)return;}
+                    }
+                    JSONObject data=new JSONObject(body.toString());
+                    SharedPreferences prefs=getSharedPreferences(CHANNEL,MODE_PRIVATE);
+                    String key="last-"+data.getInt("account");
+                    long last=Math.max(prefs.getLong(key,prefs.getLong("since",System.currentTimeMillis())),data.optLong("seen",0));
+                    JSONArray alerts=data.getJSONArray("alerts");
+                    long next=last;
+                    boolean dm=false,group=false;
+                    for(int i=0;i<alerts.length();i++){
+                        JSONObject alert=alerts.getJSONObject(i);
+                        long at=alert.getLong("at");
+                        if(at<=last)continue;
+                        next=Math.max(next,at);
+                        if("dm".equals(alert.getString("kind")))dm=true;
+                        if("group".equals(alert.getString("kind")))group=true;
+                    }
+                    if(current!=job||!cookie.equals(CookieManager.getInstance().getCookie(endpoint)))return;
+                    if(dm||group){
+                        Intent open=new Intent(this,MainActivity.class).setAction("org.tollab.MESSAGES")
+                          .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        PendingIntent action=PendingIntent.getActivity(this,71,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                        manager.notify(JOB,new Notification.Builder(this,CHANNEL)
+                          .setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("مجتمع طلبة العلم")
+                          .setContentText(dm&&group?"رسائل جديدة في الخاص والحلقات":dm?"لديك رسائل خاصة جديدة":"رسائل جديدة في الحلقات")
+                          .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(action).setAutoCancel(true).build());
+                    }
+                    prefs.edit().putLong(key,next).apply();
+                }catch(Exception ignored){ /* المحاولة التالية لا تتجاوز آخر تنبيه ناجح */ }
+                finally{
+                    if(conn!=null)conn.disconnect();
+                    new Handler(Looper.getMainLooper()).post(()->{if(current==job){current=null;jobFinished(params,false);}});
+                }
+            });
+            current.start();
+            return true;
+        }
+        public boolean onStopJob(JobParameters params){
+            Thread job=current;current=null;if(job!=null)job.interrupt();return true;
+        }
+    }
+    protected void onNewIntent(Intent i){
+        super.onNewIntent(i);
+        if("org.tollab.MESSAGES".equals(i.getAction()))web.loadUrl(SITE+"/messages");
+    }
+    // نهاية متابعة الرسائل
     public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     protected void onPause(){if(nativeRecorder!=null)doneVoice(false,"cancel");CookieManager.getInstance().flush();web.onPause();super.onPause();}
-    protected void onResume(){super.onResume();web.onResume();}
+    protected void onResume(){super.onResume();getSystemService(NotificationManager.class).cancel(JOB);web.onResume();}
     protected void onDestroy(){doneVoice(false,"cancel");finishAudio(false);if(upload!=null)upload.onReceiveValue(null);web.destroy();super.onDestroy();}
 }
 // نهاية التطبيق

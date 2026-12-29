@@ -852,7 +852,14 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http('/chat/groups/22/pin',{pin:true},c)).status,200)
     assert.equal((await http('/chat/groups',undefined,c)).data[0].pinned,true)
     assert.equal((await http('/chat/groups',undefined,d)).data[0].pinned,false)
+    const previousMale=(await http("/hub/mobile",undefined,{testuser:"45"})).data.alerts
     assert.equal((await http('/chat/groups/22/messages',{content:"تجربة"},d)).status,201)
+    const mobile=async(who)=>(await http("/hub/mobile",undefined,who)).data.alerts
+    const item=(await mobile(c)).find(a=>a.kind==="group")
+    assert.deepEqual(Object.keys(item).sort(),["at","kind"])
+    assert.ok(item.at>0)
+    assert.equal((await mobile(d)).some(a=>a.kind==="group"),false)
+    assert.deepEqual(await mobile({testuser:"45"}),previousMale)
     const alert=async(who)=>(await http("/hub",undefined,who)).data.alerts.some(n=>n.kind==="group"&&n.target===22)
     assert.equal(await alert(c),true);assert.equal(await alert(d),false);assert.equal(await alert({testuser:"45"}),false)
   })
@@ -865,6 +872,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http('/direct/43',msg,d)).status,403)
     assert.equal((await http('/direct/44',msg,c)).status,201)
     assert.equal((await http('/direct/44',msg,c)).status,403)
+    assert.ok((await http("/hub/mobile",undefined,d)).data.alerts.some(a=>a.kind==="dm"))
     const last=(await http('/direct/43',undefined,d)).data.messages.at(-1)
     assert.equal(last.mime,"video/mp4");assert.equal(last.secret,undefined)
     assert.equal((await allowedAsset(ids[0],44)).mime,"video/mp4")

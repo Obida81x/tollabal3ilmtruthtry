@@ -88,7 +88,7 @@ export default function DownloadPage() {
             <Smartphone /> Android
           </h2>
           <p className="text-muted-foreground text-sm">
-            Android 8+ · APK · 1.3.0
+            Android 8+ · APK · 1.4.0
           </p>
           <Button asChild className="w-full gap-2">
             <a href="/Tollab.apk" download>
