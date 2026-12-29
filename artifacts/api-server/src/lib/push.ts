@@ -1,10 +1,52 @@
 // بداية التنبيهات. لا تخرج بيانات الحساب أو الرسالة إلى مزود الإشعارات.
+import { readFile } from "node:fs/promises";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { GoogleAuth } from "google-auth-library";
 import { z } from "zod";
 import type { RequestHandler } from "express";
 import { allow, tooMany } from "./limits";
+
+// ملف سري واحد في Render. لا نعتمد على أي بيانات دخول تخص خدمات Google الأخرى.
+const platformProject = "tollab-al3ilm-community";
+const scopes = ["https://www.googleapis.com/auth/firebase.messaging"];
+let managedProject: string | undefined;
+let auth: GoogleAuth | undefined;
+const projectId = () => managedProject || process.env.FCM_PROJECT_ID;
+
+export async function configurePush() {
+  try {
+    const raw = await readFile("/etc/secrets/tollab-fcm.json", "utf8");
+    const service = z
+      .object({
+        type: z.literal("service_account"),
+        project_id: z.literal(platformProject),
+        client_email: z
+          .string()
+          .endsWith("@tollab-al3ilm-community.iam.gserviceaccount.com"),
+        private_key: z.string().startsWith("-----BEGIN PRIVATE KEY-----"),
+      })
+      .parse(JSON.parse(raw));
+    auth = new GoogleAuth({ credentials: service, scopes });
+    managedProject = service.project_id;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") {
+      console.warn("FCM configuration invalid");
+      return;
+    }
+    if (!process.env.FCM_PROJECT_ID) {
+      console.info("FCM disabled: no server credentials");
+      return;
+    }
+    auth = new GoogleAuth({ scopes });
+  }
+  try {
+    if (await auth.getAccessToken()) console.info("FCM authentication ready");
+    else console.warn("FCM authentication missing");
+  } catch {
+    console.warn("FCM authentication failed");
+  }
+}
 
 const body = z
   .object({ token: z.string().regex(/^[A-Za-z0-9_:-]{32,512}$/) })
@@ -14,7 +56,7 @@ export const subscribe: RequestHandler = async (req, res) => {
     res.sendStatus(401);
     return;
   }
-  if (!process.env.FCM_PROJECT_ID) {
+  if (!projectId()) {
     res.sendStatus(503);
     return;
   }
@@ -43,12 +85,11 @@ export const subscribe: RequestHandler = async (req, res) => {
   res.sendStatus(saved ? 204 : 401);
 };
 
-let auth: GoogleAuth | undefined;
 export async function notifyDevices(
   sender: number,
   target: { peer: number } | { group: number },
 ) {
-  const project = process.env.FCM_PROJECT_ID;
+  const project = projectId();
   if (!project) return;
   try {
     const audience =

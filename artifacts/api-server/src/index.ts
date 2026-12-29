@@ -1,3 +1,4 @@
+import { configurePush } from "./lib/push";
 import app from "./app";
 import { logger } from "./lib/logger";
 
@@ -26,6 +27,8 @@ try {
   process.exit(1);
 }
 // نهاية الترقية
+// لا نؤخّر بدء الموقع أثناء التحقق من خدمة الإشعارات.
+void configurePush();
 app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
