@@ -215,7 +215,7 @@ router.get("/posts/:id/comments", requireUser, async (req, res): Promise<void> =
     })
     .from(postCommentsTable)
     .innerJoin(usersTable, eq(usersTable.id, postCommentsTable.userId))
-    .where(eq(postCommentsTable.postId, parsed.data.id))
+    .where(and(eq(postCommentsTable.postId, parsed.data.id),sql`not exists (select 1 from moderated_comments where comment_id=${postCommentsTable.id})`))
     .orderBy(postCommentsTable.createdAt);
 
   res.json(

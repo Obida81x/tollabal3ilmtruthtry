@@ -20,7 +20,7 @@ router.get("/direct", async (req, res) => {
  SELECT sender_id AS peer,max(id) AS latest FROM direct_messages WHERE recipient_id=${me} AND section=(SELECT gender FROM users WHERE id=${me}) GROUP BY sender_id)
  SELECT u.id,u.display_name AS "displayName",u.username FROM users u
  JOIN users self ON self.id=${me} AND self.is_active AND self.gender=u.gender
- JOIN recent ON recent.peer=u.id WHERE u.is_active AND u.gender IN ('male','female')
+ JOIN recent ON recent.peer=u.id WHERE NOT EXISTS (SELECT 1 FROM member_blocks WHERE (owner_id=self.id AND peer_id=u.id) OR (peer_id=self.id AND owner_id=u.id)) AND u.is_active AND u.gender IN ('male','female')
  GROUP BY u.id ORDER BY max(recent.latest) DESC`);
   res.json(result.rows);
 });
@@ -60,6 +60,7 @@ async function thread(
     );
     if (pair.rows.length !== 2 || pair.rows[0]!.gender !== pair.rows[1]!.gender)
       return null;
+    if((await tx.execute(sql`SELECT 1 FROM member_blocks WHERE (owner_id=${me} AND peer_id=${peer}) OR (peer_id=${me} AND owner_id=${peer})`)).rows.length)return null;
     const section = String(pair.rows[0]!.gender);
     if (writing) {
       await tx.execute(

@@ -1,3 +1,4 @@
+import {HubLink} from "./Hub";
 import { type ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -80,6 +81,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <LanguageToggle />
           </div>
           <nav className="relative flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            {user&&<HubLink/>}
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = location === item.path || location.startsWith(item.path + "/");
@@ -150,7 +152,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Logo size="sm" showWordmark={false} />
             </Link>
             <div className="flex items-center gap-2">
-              <LanguageToggle />
+              {user&&<HubLink/>}<LanguageToggle />
               {user ? (
                 <Link href={`/profile/${user.id}`} data-testid="link-mobile-profile">
                   <InitialsAvatar name={user.displayName} size="sm" />

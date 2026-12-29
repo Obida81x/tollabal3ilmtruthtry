@@ -1,3 +1,4 @@
+import {Block,Report} from "./Hub";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
@@ -119,6 +120,7 @@ export function Discussion({
                 {q.data.peer.displayName} <bdi>@{q.data.peer.username}</bdi>
               </h2>
             )}
+            {direct&&q.data?.peer&&<div className="flex gap-2 flex-wrap"><Block id={q.data.peer.id}/><Report kind="user" target={q.data.peer.id}/></div>}
             {q.data?.more && (
               <Button
                 variant="ghost"
@@ -158,6 +160,7 @@ export function Discussion({
                   <p dir="auto" className="whitespace-pre-wrap break-words">
                     {m.content}
                   </p>
+                  {!direct&&m.userId!==user?.id&&<Report kind="comment" target={m.id}/>}
                   <time className="text-xs opacity-80">
                     {new Date(m.createdAt).toLocaleString(ar ? "ar" : "en")}
                   </time>

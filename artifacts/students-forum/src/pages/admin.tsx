@@ -1,3 +1,4 @@
+import {BadgePicker,Review} from "../components/Hub";
 import {AppManagement} from "./download";
 import { useEffect, useState } from "react";
 import {
@@ -137,6 +138,7 @@ function AdminMembers({
                   <span className="text-xs text-muted-foreground">
                     @{u.username}
                   </span>
+                  {me.isMainAdmin&&<BadgePicker id={u.id}/>}
                   {u.isMainAdmin && (
                     <Badge className="gap-1" data-testid={`badge-main-admin-${u.id}`}>
                       <Star className="h-3 w-3" /> {t("admin.role.main")}
@@ -1393,7 +1395,9 @@ export default function AdminPage() {
                 </TabsTrigger>
               )}
               {me.isMainAdmin && <TabsTrigger value="downloads">التطبيق والطلبات</TabsTrigger>}
+              {me.isMainAdmin&&<TabsTrigger value="reports">الإشراف والإحصاءات</TabsTrigger>}
             </TabsList>
+            {me.isMainAdmin&&<TabsContent value="reports"><Review/></TabsContent>}
             {me.isMainAdmin && <TabsContent value="downloads"><AppManagement/></TabsContent>}
             <TabsContent value="members">
               <AdminMembers me={me} />

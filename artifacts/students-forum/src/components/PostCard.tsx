@@ -1,3 +1,4 @@
+import {Report,Save,Verified} from "./Hub";
 import {Discussion} from "./Discussion";
 import { Heart, Trash2 } from "lucide-react";
 import { Link } from "wouter";
@@ -77,7 +78,7 @@ export function PostCard({ post }: { post: Post }) {
           <div className="flex-1 min-w-0">
             <Link href={`/profile/${post.author.id}`} data-testid={`link-post-author-${post.id}`}
                 className="font-medium text-foreground hover:text-primary transition-colors block">
-                {post.author.displayName}
+                {post.author.displayName}<Verified id={post.author.id}/>
               </Link>
             <div className="text-xs text-muted-foreground">
               @{post.author.username} · {timeAgo(post.createdAt, t)}
@@ -153,6 +154,7 @@ export function PostCard({ post }: { post: Post }) {
             <span data-testid={`text-likes-${post.id}`}>{post.likeCount}</span>
           </Button>
         </div>
+        {user&&<div className="flex flex-wrap items-center gap-3"><Save id={post.id}/>{user.id!==post.author.id&&<Report target={post.id} kind="post"/>}</div>}
         {user && <Discussion path={`/api/posts/${post.id}/comments`} />}
       </CardContent>
     </Card>

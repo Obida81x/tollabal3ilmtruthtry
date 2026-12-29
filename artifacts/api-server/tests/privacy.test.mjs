@@ -37,6 +37,7 @@ nodemailer.createTransport = () => ({
 const bundle = await build({
   stdin: {
     contents: `
+    export {default as launch} from './src/routes/launch';
     export {default as direct} from './src/routes/direct';
     export {default as posts} from './src/routes/posts';
     export {default as chat} from './src/routes/chat';
@@ -107,7 +108,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     if (req.headers.testuser) req.userId = Number(req.headers.testuser);
     next();
   });
-  app.use(fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
+  app.use(fixture.exports.launch,fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -141,6 +142,9 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   `);
   const commentsMigration = await readFile("../../lib/db/migrations/post-comments.sql","utf8");
   await pg.exec(commentsMigration);
+  const launchSQL=await readFile("../../lib/db/migrations/launch.sql","utf8");
+  await pg.exec("CREATE TABLE meetings (id serial PRIMARY KEY, title text, kind text,scheduled_for timestamptz,created_at timestamptz DEFAULT now())");
+  await pg.exec(launchSQL);
   const migration = await readFile(
     "../../lib/db/migrations/account-security.sql",
     "utf8",
@@ -690,6 +694,83 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     const item=(await http('/fatawa/public')).data[0];
     assert.equal(item.userId,undefined);
     assert.equal(item.askerName,undefined);
+  });
+  const a={testuser:"2"},b={testuser:"3"},c={testuser:"43"},d={testuser:"44"};
+  await t.test("الصيانة والإغلاق للمشرف الرئيسي فقط مع طريق إعادة الفتح",async()=>{
+    const control=(closed,maintenance,who=a)=>http("/availability",{closed,maintenance},who,"PUT");
+    assert.equal((await control(true,true,b)).status,403);
+    assert.equal((await control(true,false)).status,200);
+    for(const url of ["/auth/register/code","/auth/register","/AUTH/REGISTER/"])assert.equal((await http(url,{})).status,403);
+    assert.equal((await control(false,true)).status,200);
+    assert.equal((await http("/direct",undefined,b)).status,503);
+    assert.equal((await http("/direct",undefined,a)).status,200);
+    assert.equal((await control(false,false)).status,200);
+    assert.equal((await http("/direct",undefined,b)).status,200);
+  });
+  await t.test("الحظر يعمل في الاتجاهين ولا تكشف التنبيهات المراسلات المحظورة",async()=>{
+    assert.equal((await http("/hub")).status,401);
+    assert.equal((await http("/hub",undefined,d)).data.alerts[0].kind,"dm");
+    assert.equal((await http("/hub/block",{id:43,on:true},d)).status,200);
+    assert.equal((await http("/direct/44",{content:"x"},c)).status,403);
+    assert.equal((await http("/direct/43",undefined,d)).status,403);
+    assert.deepEqual((await http("/direct",undefined,c)).data,[]);
+    assert.deepEqual((await http("/hub",undefined,d)).data.alerts,[]);
+    await http("/hub/block",{id:43,on:false},d);
+    assert.equal((await http("/direct/44",undefined,c)).status,200);
+  });
+  await t.test("البلاغات وطلبات الحذف تتطلب ملكية ومراجعة وحفظ المحفوظات بعد إعادة الترقية",async()=>{
+    const report={kind:"post",target:1,reason:"محتوى يحتاج مراجعة"};
+    assert.equal((await http("/hub/case",report,b)).status,201);
+    assert.equal((await http("/hub/case",report,b)).status,409);
+    assert.equal((await http("/hub/admin",undefined,b)).status,403);
+    const ticket=(await http("/hub/admin",undefined,a)).data.cases[0];
+    assert.equal(ticket.author,1);
+    const decision={id:ticket.id,decision:"resolve"};
+    assert.equal((await http("/hub/admin/review",decision,b)).status,403);
+    assert.equal((await http("/hub/admin/review",decision,a)).status,200);
+    assert.equal((await http("/hub/admin/review",decision,a)).status,409);
+    assert.equal((await http("/hub/case",{...report,kind:"deletion"},b)).status,403);
+    assert.equal((await http("/hub/case",{...report,kind:"deletion",target:3},b)).status,201);
+    await http("/hub/save",{id:1,on:true},b);
+    await pg.exec(launchSQL);
+    const result=(await http("/hub",undefined,b)).data;
+    assert.deepEqual(result.saved,[1]);assert.ok(result.deletion);
+    assert.equal((await http("/hub/admin/review",{...decision,id:result.deletion},a)).status,409);
+    await http("/hub/cancel",{},b);
+    assert.equal((await http("/hub",undefined,b)).data.deletion,null);
+    assert.deepEqual((await http("/hub",undefined,c)).data.saved,[]);
+    assert.equal((await pg.query("SELECT content FROM posts WHERE id=1")).rows[0].content,"test");
+  });
+  await t.test("إخفاء التعليق واستعادته دون تغيير النص",async()=>{
+    const target=(await pg.query("SELECT id FROM post_comments WHERE post_id=1 LIMIT 1")).rows[0].id;
+    const url="/posts/1/comments";
+    const original=(await http(url,undefined,b)).data;
+    assert.equal((await http("/hub/case",{kind:"comment",target,reason:"مراجعة التعليق المرفق"},b)).status,201);
+    const ticket=(await http("/hub/admin",undefined,a)).data.cases.find(x=>x.kind==="comment");
+    const hide=(who,hidden)=>http("/hub/admin/comment",{id:ticket.id,hidden},who);
+    assert.equal((await hide(b,true)).status,403);
+    assert.equal((await hide(a,true)).status,200);
+    assert.equal((await http(url,undefined,b)).data.length,original.length-1);
+    assert.equal((await hide(a,false)).status,200);
+    assert.deepEqual((await http(url,undefined,b)).data,original);
+  });
+  await t.test("الشارات والتنبيهات والإحصاءات",async()=>{
+    const badge={id:43,badge:"scholar"};
+    assert.equal((await http("/hub/admin/badge",badge,c)).status,403);
+    assert.equal((await http("/hub/admin/badge",badge,a)).status,200);
+    await pg.exec("INSERT INTO meetings(title,kind,scheduled_for) VALUES('درس','live',now()+interval '1 day')");
+    const x=(await http("/hub",undefined,c)).data;
+    assert.equal(x.badges[43],"scholar");
+    assert.ok(x.alerts.some(n=>n.kind==="meeting"));
+    assert.equal((await http("/hub/seen",{stamp:x.stamp},c)).status,200);
+    assert.equal((await http("/visit",{})).status,204);
+    assert.equal((await http("/hub/admin",undefined,a)).data.stats.visits,1);
+  });
+  await t.test("دفعة محلية متزامنة على حسابات معزولة",async()=>{
+    const start=Date.now();
+    const jobs=await Promise.all(Array.from({length:40},(_,i)=>http("/hub",undefined,i%2?c:b)));
+    assert.ok(jobs.every((r,i)=>r.status===200 && r.data.saved.length===(i%2?0:1)));
+    console.log("Local batch ms",Date.now()-start);
   });
   // نهاية اختبارات الجلسات
 });
