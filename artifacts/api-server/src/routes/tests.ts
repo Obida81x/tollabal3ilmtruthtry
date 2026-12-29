@@ -21,15 +21,15 @@ const router: IRouter = Router();
 const SUBJECTS = ["aqeedah", "fiqh", "hadith"] as const;
 
 const CreateTestQuestionSchema = z.object({
-  prompt: z.string().min(1),
-  options: z.array(z.string()).min(2),
+  prompt: z.string().trim().min(1),
+  options: z.array(z.string().trim().min(1)).min(2),
   correctIndex: z.number().int().min(0),
   explanation: z.string().nullable().optional(),
-  order: z.number().int().optional().default(0),
+  order: z.number().int().optional(),
 });
 
 const CreateTestBodySchema = z.object({
-  title: z.string().min(2).max(200),
+  title: z.string().trim().min(2).max(200),
   description: z.string().nullable().optional(),
   level: z.enum(["beginner", "intermediate", "advanced"]),
   subject: z.enum(["aqeedah", "fiqh", "hadith"]),
@@ -42,11 +42,11 @@ const ListTestsQuerySchema = z.object({
 
 async function isAdminUser(userId: number): Promise<boolean> {
   const [u] = await db
-    .select({ isAdmin: usersTable.isAdmin, isActive: usersTable.isActive })
+    .select({ isAdmin: usersTable.isAdmin, main: usersTable.isMainAdmin, isActive: usersTable.isActive })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
     .limit(1);
-  return !!(u?.isAdmin && u?.isActive);
+  return !!(u?.isActive && (u.isAdmin || u.main));
 }
 
 router.get("/tests", async (req, res): Promise<void> => {
@@ -101,34 +101,18 @@ router.post("/tests", requireUser, async (req, res): Promise<void> => {
   }
   const { title, description, level, subject, questions } = parsed.data;
 
-  const [test] = await db
-    .insert(testsTable)
-    .values({
-      title,
-      description: description ?? null,
-      level,
-      subject,
-      createdByUserId: userId,
-    })
-    .returning();
-
-  if (!test) {
-    res.status(500).json({ error: "Failed to create test" });
-    return;
+  if(questions.some(q=>q.correctIndex>=q.options.length)){
+    res.status(400).json({error:"حدّد إجابة صحيحة من الخيارات."});return
   }
-
-  if (questions.length > 0) {
-    await db.insert(testQuestionsTable).values(
-      questions.map((q, idx) => ({
-        testId: test.id,
-        prompt: q.prompt,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        explanation: q.explanation ?? null,
-        order: q.order ?? idx,
-      })),
-    );
-  }
+  // نثبت رأس الاختبار وأسئلته معاً حتى لا يظهر اختبار ناقص عند الفشل.
+  const test=await db.transaction(async tx=>{
+    const [created]=await tx.insert(testsTable).values({title,description:description??null,level,subject,createdByUserId:userId}).returning()
+    if(!created)throw Error("test creation failed")
+    await tx.insert(testQuestionsTable).values(questions.map((q,idx)=>({
+      testId:created.id,prompt:q.prompt,options:q.options,correctIndex:q.correctIndex,explanation:q.explanation??null,order:idx
+    })))
+    return created
+  })
 
   res.status(201).json({
     id: test.id,

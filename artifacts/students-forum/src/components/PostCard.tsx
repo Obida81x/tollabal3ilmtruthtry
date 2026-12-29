@@ -17,7 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 
-type Author = {
+type Author = {avatarUrl?:string|null;
   id: number;
   username: string;
   displayName: string;
@@ -48,6 +48,7 @@ export function PostCard({ post }: { post: Post }) {
       {
         onSettled: () => {
           queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+          queryClient.invalidateQueries({queryKey:["profilePosts"]});
           queryClient.invalidateQueries({
             queryKey: getGetDashboardSummaryQueryKey(),
           });
@@ -63,6 +64,7 @@ export function PostCard({ post }: { post: Post }) {
       {
         onSettled: () => {
           queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+          queryClient.invalidateQueries({queryKey:["profilePosts"]});
           queryClient.invalidateQueries({
             queryKey: getGetDashboardSummaryQueryKey(),
           });
@@ -75,7 +77,7 @@ export function PostCard({ post }: { post: Post }) {
     <Card data-testid={`card-post-${post.id}`} className="border-card-border overflow-hidden">
       <CardContent className="p-5">
         <div className="flex items-start gap-3 mb-3">
-          <Link href={`/profile/${post.author.id}`}><InitialsAvatar name={post.author.displayName} size="md" /></Link>
+          <Link href={`/profile/${post.author.id}`}><InitialsAvatar src={post.author.avatarUrl} name={post.author.displayName} size="md" /></Link>
           <div className="flex-1 min-w-0">
             <Link href={`/profile/${post.author.id}`} data-testid={`link-post-author-${post.id}`}
                 className="font-medium text-foreground hover:text-primary transition-colors block">

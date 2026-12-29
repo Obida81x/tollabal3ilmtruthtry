@@ -96,7 +96,7 @@ export default function TestsPage() {
   const [formSuccess, setFormSuccess] = useState(false);
 
   const params = activeSubject === "all" ? undefined : { subject: activeSubject };
-  const { data: tests, isLoading } = useListTestsWithParams(params, {
+  const { data: tests, isLoading,isError,refetch } = useListTestsWithParams(params, {
     query: { queryKey: getListTestsWithParamsQueryKey(params) },
   });
   const { data: leaderboard } = useGetTestLeaderboard({
@@ -115,7 +115,7 @@ export default function TestsPage() {
         }, 1500);
       },
       onError: (err) => {
-        setFormError((err as Error).message ?? "Failed to create test");
+        setFormError((err as {status?:number}).status===400?"راجع عنوان الاختبار والأسئلة والخيارات والإجابة الصحيحة.":"تعذّر إنشاء الاختبار. احتفظنا بالأسئلة، أعد المحاولة.");
       },
     },
   });
@@ -155,9 +155,13 @@ export default function TestsPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-    if (!formTitle.trim()) { setFormError("Title is required"); return; }
+    if (formTitle.trim().length < 2 || formTitle.trim().length > 200) { setFormError(lang==="ar"?"اكتب عنوانًا من حرفين إلى ٢٠٠ حرف":"Enter a title of 2–200 characters"); return; }
     for (let i = 0; i < formQuestions.length; i++) {
       const q = formQuestions[i];
+      if (!q.options[q.correctIndex]?.trim()) {
+        setFormError(lang==="ar" ? `اختر إجابة صحيحة غير فارغة للسؤال ${i+1}` : `Select a non-empty answer for question ${i+1}`);
+        return;
+      }
       if (!q.prompt.trim()) { setFormError(`Question ${i + 1} prompt is required`); return; }
       if (q.options.filter((o) => o.trim()).length < 2) {
         setFormError(`Question ${i + 1} needs at least 2 answer options`);
@@ -173,7 +177,8 @@ export default function TestsPage() {
         questions: formQuestions.map((q, idx) => ({
           prompt: q.prompt,
           options: q.options.filter((o) => o.trim()),
-          correctIndex: q.correctIndex,
+          // نحسب موضع الإجابة بعد حذف الخيارات الفارغة.
+          correctIndex: q.options.slice(0, q.correctIndex).filter(o => o.trim()).length,
           explanation: q.explanation || null,
           order: idx,
         })),
@@ -205,7 +210,7 @@ export default function TestsPage() {
           </button>
         ))}
 
-        {user?.isAdmin && (
+        {(user?.isAdmin || user?.isMainAdmin) && (
           <Button
             size="sm"
             className="ml-auto gap-1"
@@ -219,6 +224,7 @@ export default function TestsPage() {
 
       <div className="px-6 lg:px-10 py-6 max-w-5xl mx-auto grid lg:grid-cols-[1fr_300px] gap-8">
         <div className="space-y-3">
+          {isError&&<Button onClick={()=>refetch()}>تعذر تحميل الاختبارات. إعادة المحاولة</Button>}
           {isLoading && <Skeleton className="h-32 w-full" />}
           {!isLoading && tests?.length === 0 && (
             <Card className="border-card-border">

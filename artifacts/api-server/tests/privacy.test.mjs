@@ -37,6 +37,7 @@ nodemailer.createTransport = () => ({
 const bundle = await build({
   stdin: {
     contents: `
+    export {default as quizzes} from './src/routes/tests';
     export {default as google} from './src/routes/google';
     export {default as stories} from './src/routes/stories';
     export {seal,unseal,allowedAsset} from './src/lib/room-assets';
@@ -117,7 +118,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     if (req.headers.testuser) req.userId = Number(req.headers.testuser);
     next();
   });
-  app.use(fixture.exports.launch,fixture.exports.google,fixture.exports.stories,fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
+  app.use(fixture.exports.launch,fixture.exports.quizzes,fixture.exports.google,fixture.exports.stories,fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -145,7 +146,8 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   await pg.exec(dm);
   await pg.exec(dm);
   await pg.exec(`
-    CREATE TABLE posts(id serial primary key,user_id int,content text);
+    CREATE TABLE posts(id serial primary key,user_id int,content text,image_url text,video_url text,audio_url text,created_at timestamptz default now());
+    CREATE TABLE post_likes(id serial primary key,post_id int,user_id int,created_at timestamptz default now());
     CREATE TABLE chat_groups(id serial primary key,name text,gender text,description text,cover_image_url text,created_at timestamptz default now());
     CREATE TABLE chat_messages(id serial primary key,group_id int,user_id int,content text,audio_url text,created_at timestamptz default now());
   `);
@@ -157,6 +159,13 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   await pg.exec("CREATE TABLE stories(id serial primary key,user_id int,content text,image_url text,video_url text,created_at timestamptz default now(),expires_at timestamptz)");
   const social=await readFile("../../lib/db/migrations/social.sql","utf8");
   await pg.exec(social);
+  const quiz=await readFile("../../lib/db/migrations/quizzes.sql","utf8")
+  // نحاكي نسخة قديمة ينقصها عمود المادة مع الحفاظ على الاختبارات السابقة.
+  await pg.exec(`CREATE TABLE tests(id serial PRIMARY KEY,title varchar(200) NOT NULL,level varchar(24) NOT NULL);
+    INSERT INTO tests(title,level) VALUES ('قديم','beginner')`)
+  await pg.exec(quiz);await pg.exec(quiz)
+  assert.equal((await pg.query("SELECT subject FROM tests WHERE title='قديم'")).rows[0].subject,"aqeedah")
+
   const migration = await readFile(
     "../../lib/db/migrations/account-security.sql",
     "utf8",
@@ -228,7 +237,8 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   await t.test(
     "القائمة والملف العام خاليان من البريد وحقول كلمة المرور",
     async () => {
-      const list = (await call("/users")).data;
+      assert.deepEqual((await call("/users")).data,[])
+      const list = (await call("/users?q=Student")).data;
       assert.equal(list.length, 2);
       for (const person of [
         ...list,
@@ -795,6 +805,46 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http(url,undefined,c)).data[0].id,44)
     await pg.exec("UPDATE stories SET expires_at=now()-interval '1 minute'")
     assert.equal((await http(url,undefined,c)).status,403)
+  })
+  await t.test("صورة العضو وتصفّح منشوراته دون منشورات حساب آخر",async()=>{
+    const avatarUrl="https://res.cloudinary.com/demo/image/upload/test.jpg"
+    assert.equal((await call("/users/me",{avatarUrl},43,"PATCH")).data.avatarUrl,avatarUrl)
+    assert.equal((await call("/users/me",{avatarUrl:"https://example.test/a.jpg"},43,"PATCH")).status,400)
+    await pg.exec("INSERT INTO posts(id,user_id,content) SELECT n,43,'منشور' FROM generate_series(200,224) AS n")
+    const page=(await http("/profile/posts",undefined,c)).data
+    assert.equal(page.posts.length,24)
+    assert.equal(page.posts[0].author.avatarUrl,avatarUrl)
+    assert.ok(page.posts.every(post=>post.userId===43))
+    const next=(await http("/profile/posts?before="+page.next,undefined,c)).data
+    assert.equal(next.posts[0].id,200)
+    assert.ok((await http("/profile/posts",undefined,d)).data.posts.every(post=>post.userId===44))
+  })
+  await t.test("البحث يلتزم بالقسم رغم تغيير المعاملات ولا يعرض القائمة لغير المشرف",async()=>{
+    await pg.exec("UPDATE users SET country='Nablus',display_name='UniqueMember' WHERE id=43")
+    assert.equal((await http("/users/43",undefined,{testuser:"45"})).status,404)
+    assert.equal((await http("/users/45",undefined,c)).status,404)
+    assert.equal((await http("/users/43",undefined,d)).status,200)
+    assert.equal((await http("/users/43",undefined,{testuser:"41"})).status,200)
+    for(const term of ["UniqueMember","Nablus","@c"]){
+      assert.ok(!(await http("/users?q="+term,undefined,{testuser:"45"})).data.some(x=>x.id===43))
+      assert.ok((await http("/users?q="+term,undefined,d)).data.some(x=>x.id===43))
+    }
+    assert.deepEqual((await http("/users?q=UniqueMember&gender=female",undefined,{testuser:"45"})).data,[])
+    assert.deepEqual((await http("/users?q=@e",undefined,c)).data.filter(x=>x.id===45),[])
+    assert.ok((await http("/users",undefined,{testuser:"41"})).data.some(x=>x.id===43))
+    assert.deepEqual((await http("/users?q=%25",undefined,d)).data,[])
+  })
+  await t.test("اختبار العقيدة وإنشاء الأسئلة والتصحيح وإعادة التهيئة",async()=>{
+    const admin={testuser:"41"},input={title:"العقيدة",level:"beginner",subject:"aqeedah",questions:[{prompt:"سؤال",options:["5","4","9","7"],correctIndex:3}]}
+    assert.equal((await http("/tests",input,c)).status,403)
+    assert.equal((await http("/tests",{...input,questions:[{...input.questions[0],correctIndex:4}]},admin)).status,400)
+    const made=await http("/tests",input,admin)
+    assert.equal(made.status,201)
+    await pg.exec(quiz)
+    const path="/tests/"+made.data.id
+    assert.equal((await http(path,undefined,c)).data.questions[0].options[3],"7")
+    assert.equal((await http(path+"/attempt",{answers:[3]},c)).data.score,1)
+    assert.equal((await http("/tests?subject=aqeedah",undefined,d)).data.find(x=>x.id===made.data.id).questionCount,1)
   })
   await t.test("تثبيت خاص بالعضو وتنبيهات القروبات في القسم المسموح",async()=>{
     await pg.exec("INSERT INTO chat_groups(id,gender,name) VALUES(22,'female','جلسة')")

@@ -19,7 +19,7 @@ router.get("/direct", async (req, res) => {
  SELECT recipient_id AS peer,max(id) AS latest FROM direct_messages WHERE sender_id=${me} AND section=(SELECT gender FROM users WHERE id=${me}) GROUP BY recipient_id
  UNION ALL
  SELECT sender_id AS peer,max(id) AS latest FROM direct_messages WHERE recipient_id=${me} AND section=(SELECT gender FROM users WHERE id=${me}) GROUP BY sender_id)
- SELECT u.id,u.display_name AS "displayName",u.username,max(recent.latest) AS latest FROM users u
+ SELECT u.id,u.display_name AS "displayName",u.username,u.avatar_url AS "avatarUrl",max(recent.latest) AS latest FROM users u
  JOIN users self ON self.id=${me} AND self.is_active AND self.gender=u.gender
  JOIN recent ON recent.peer=u.id WHERE NOT EXISTS (SELECT 1 FROM member_blocks WHERE (owner_id=self.id AND peer_id=u.id) OR (peer_id=self.id AND owner_id=u.id)) AND u.is_active AND u.gender IN ('male','female')
  GROUP BY u.id ORDER BY max(recent.latest) DESC`);
@@ -59,7 +59,7 @@ async function thread(
   const result = await db.transaction(async (tx) => {
     // أقفال مشتركة تمنع تغيير القسم بين التحقق والكتابة.
     const pair = await tx.execute(
-      sql`SELECT id,gender,display_name AS "displayName",username FROM users WHERE id IN (${me},${peer}) AND is_active AND gender IN ('male','female') ORDER BY id FOR SHARE`,
+      sql`SELECT id,gender,display_name AS "displayName",username,avatar_url AS "avatarUrl" FROM users WHERE id IN (${me},${peer}) AND is_active AND gender IN ('male','female') ORDER BY id FOR SHARE`,
     );
     if (pair.rows.length !== 2 || pair.rows[0]!.gender !== pair.rows[1]!.gender)
       return null;

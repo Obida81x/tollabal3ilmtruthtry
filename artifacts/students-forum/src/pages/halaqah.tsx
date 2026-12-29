@@ -107,7 +107,7 @@ export default function HalaqahListPage() {
   return (
     <AppLayout>
       <div className="px-4 py-5 max-w-2xl mx-auto space-y-4">
-        <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">{t("nav.messages")}</h1><Link href="/members" className="rounded-full bg-primary text-primary-foreground py-2 px-4 text-sm">{lang==="ar"?"+ رسالة جديدة":"+ New message"}</Link></div>
+        <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">{t("nav.messages")}</h1><Link href="/search" className="rounded-full bg-primary text-primary-foreground py-2 px-4 text-sm">{lang==="ar"?"+ رسالة جديدة":"+ New message"}</Link></div>
         {/* Gender toggle — main admin only */}
         {user?.isMainAdmin && (
           <div className="flex items-center gap-3 mb-2">

@@ -1,109 +1,134 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { customFetch, type User } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { MapPin } from "lucide-react";
-import {
-  useListUsers,
-  getListUsersQueryKey,
-} from "@workspace/api-client-react";
+import { Search, Users } from "lucide-react";
 import { useRequireAuth } from "@/lib/auth";
-import { AppLayout } from "@/components/AppLayout";
-import { PageHeader } from "@/components/PageHeader";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { InitialsAvatar } from "@/components/InitialsAvatar";
-import { useSEO } from "@/hooks/use-seo";
 import { useTranslation } from "@/lib/i18n";
+import { AppLayout } from "@/components/AppLayout";
+import { InitialsAvatar } from "@/components/InitialsAvatar";
 
+// بداية البحث. لا نطلب دليلاً كاملاً للحسابات العادية.
 export default function MembersPage() {
-  useRequireAuth();
-  const { t } = useTranslation();
-  useSEO({
-    titleAr: "الأعضاء | مجتمع طلاب العلم الشرعي",
-    titleEn: "Members | Tollabal3ilm Community",
-    descAr: "إخوة وأخوات انضموا إلى مجلس طلاب العلم الشرعي من مختلف أنحاء العالم",
-    descEn: "Brothers and sisters from around the world who have joined the Tollabal3ilm Community",
-    path: "/members",
+  const user = useRequireAuth(),
+    admin = !!(user?.isAdmin || user?.isMainAdmin),
+    ar = useTranslation().lang === "ar";
+  const [term, search] = useState(""),
+    [query, set] = useState(""),
+    [gender, filter] = useState("");
+  const text = term.trim().replace(/^@/, "").trim();
+  useEffect(() => {
+    const timer = setTimeout(() => set(text), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const enabled = !!user && (admin || !!query) && text === query;
+  const q = useQuery({
+    queryKey: ["people", user?.id, admin, user?.gender, gender, query],
+    enabled,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      customFetch<User[]>(
+        "/api/users?q=" +
+          encodeURIComponent(query) +
+          (gender ? "&gender=" + gender : ""),
+        { signal, cache: "no-store" },
+      ),
   });
-  const [filter, setFilter] = useState<"all" | "male" | "female">("all");
-  const params = filter === "all" ? undefined : { gender: filter };
-  const { data: users, isLoading } = useListUsers(params, {
-    query: { queryKey: getListUsersQueryKey(params) },
-  });
-
   return (
     <AppLayout>
-      <PageHeader
-        title={t("members.title")}
-        arabicLabel={t("ar.members")}
-        subtitle={t("members.subtitle")}
-      />
-      <div className="px-6 lg:px-10 py-8 max-w-5xl mx-auto">
-        <div className="flex gap-2 mb-6">
-          <Button
-            variant={filter === "all" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setFilter("all")}
-            data-testid="button-filter-all-members"
-          >
-            {t("common.all")}
-          </Button>
-          <Button
-            variant={filter === "male" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setFilter("male")}
-            data-testid="button-filter-brothers"
-          >
-            {t("common.brothers")}
-          </Button>
-          <Button
-            variant={filter === "female" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setFilter("female")}
-            data-testid="button-filter-sisters"
-          >
-            {t("common.sisters")}
-          </Button>
-        </div>
-        {isLoading && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
+      <div className="mx-auto max-w-2xl px-4 py-6 space-y-5">
+        <h1 className="text-2xl font-semibold flex gap-3 items-center">
+          {admin ? <Users /> : <Search />}
+          {admin ? (ar ? "الأعضاء" : "Members") : ar ? "البحث" : "Search"}
+        </h1>
+        <label className="flex gap-2 rounded-full px-4 py-3 bg-muted items-center focus-within:ring-2 ring-primary">
+          <Search size={18} />
+          <input
+            aria-label="بحث"
+            placeholder={
+              ar
+                ? "الاسم أو اسم المستخدم أو البلد"
+                : "Name, username or country"
+            }
+            type="search"
+            maxLength={100}
+            className="w-full bg-transparent outline-none"
+            value={term}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        {admin && (
+          <div className="flex gap-2">
+            {["", "male", "female"].map((v, i) => (
+              <button
+                className={
+                  "px-4 rounded-full py-2 text-sm " +
+                  (gender === v
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted")
+                }
+                aria-pressed={gender === v}
+                onClick={() => filter(v)}
+                key={v}
+              >
+                {
+                  (ar
+                    ? ["الكل", "الإخوة", "الأخوات"]
+                    : ["All", "Brothers", "Sisters"])[i]
+                }
+              </button>
+            ))}
           </div>
         )}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {users?.map((u) => (
-            <Link key={u.id} href={`/profile/${u.id}`} data-testid={`link-member-${u.id}`} className="block group">
-                <Card className="border-card-border hover:border-primary transition-colors h-full">
-                  <CardContent className="p-5">
-                    <div className="flex items-center gap-3 mb-3">
-                      <InitialsAvatar name={u.displayName} size="lg" />
-                      <div className="flex-1 min-w-0">
-                        <div
-                          className="font-medium text-foreground group-hover:text-primary transition-colors truncate"
-                          style={{ fontFamily: "var(--app-font-serif)" }}
-                          data-testid={`text-member-name-${u.id}`}
-                        >
-                          {u.displayName}
-                        </div>
-                        <div className="text-xs text-muted-foreground truncate">@{u.username}</div>
-                      </div>
+        {!admin && !text ? (
+          <p className="text-muted-foreground text-center py-10">
+            {ar ? "اكتب للبحث في قسمك" : "Search within your section"}
+          </p>
+        ) : !enabled || q.isLoading ? (
+          "…"
+        ) : q.isError ? (
+          <button onClick={() => q.refetch()}>
+            تعذّر البحث. إعادة المحاولة
+          </button>
+        ) : !q.data?.length ? (
+          <p className="text-center py-10">
+            {ar ? "لا توجد نتائج" : "No matches"}
+          </p>
+        ) : (
+          <div className="divide-y rounded-3xl border bg-card">
+            {q.data.map((u) => (
+              <div key={u.id} className="flex items-center p-4 gap-3">
+                <Link
+                  href={"/profile/" + u.id}
+                  className="flex gap-3 items-center flex-1 min-w-0"
+                >
+                  <InitialsAvatar
+                    src={u.avatarUrl}
+                    name={u.displayName}
+                    size="lg"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-semibold truncate">{u.displayName}</h2>
+                    <div className="text-muted-foreground text-sm truncate">
+                      <bdi>@{u.username}</bdi>
+                      {u.country && " · " + u.country}
                     </div>
-                    {u.country && (
-                      <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                        <MapPin className="h-3 w-3" /> {u.country}
-                      </div>
-                    )}
-                    {u.bio && (
-                      <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{u.bio}</p>
-                    )}
-                  </CardContent>
-                </Card>
-              </Link>
-          ))}
-        </div>
+                  </div>
+                </Link>
+                {u.id !== user?.id && u.gender === user?.gender && (
+                  <Link
+                    className="bg-muted text-primary px-3 py-2 rounded-full text-sm"
+                    href={"/messages/" + u.id}
+                  >
+                    {ar ? "مراسلة" : "Chat"}
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </AppLayout>
   );
 }
+// نهاية البحث

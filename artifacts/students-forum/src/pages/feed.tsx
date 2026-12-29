@@ -58,6 +58,7 @@ export default function FeedPage() {
           setContent("");
           setMedia(null);bump(x=>x+1);
           queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+          queryClient.invalidateQueries({queryKey:["profilePosts"]});
         },
       },
     );
@@ -71,7 +72,7 @@ export default function FeedPage() {
           <Card className="border-card-border" data-testid="card-composer">
             <CardContent className="p-3 sm:p-5">
               <div className="flex gap-3">
-                <InitialsAvatar name={user.displayName} size="md" />
+                <InitialsAvatar src={user.avatarUrl} name={user.displayName} size="md" />
                 <div className="flex-1 min-w-0 space-y-2">
                   <Textarea
                     value={content}

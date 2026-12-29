@@ -66,7 +66,7 @@ const en: Dict = {
   "nav.sessions": "Sessions",
   "nav.library": "Library",
   "nav.tests": "Tests & Competitions",
-  "nav.members": "Members",
+  "nav.members": "Members","nav.search":"Search",
 
   // Landing
   "landing.heroTitleLine1": "A quiet majlis for seekers of knowledge,",
@@ -126,7 +126,7 @@ const en: Dict = {
   "profile.fieldEmail": "Email",
   "profile.fieldCountry": "Country",
   "profile.fieldBio": "Short bio",
-  "profile.fieldAvatar": "Avatar URL",
+  "profile.fieldAvatar": "Profile photo",
   "profile.save": "Save changes",
   "profile.saving": "Saving…",
   "profile.saved": "Profile updated.",
@@ -585,7 +585,7 @@ const ar: Dict = {
   "nav.sessions": "المجالس",
   "nav.library": "المكتبة",
   "nav.tests": "الاختبارات والمسابقات",
-  "nav.members": "الأعضاء",
+  "nav.members": "الأعضاء","nav.search":"البحث",
 
   // Landing
   "landing.heroTitleLine1": "مجلس هادئ لطلاب العلم،",
@@ -643,7 +643,7 @@ const ar: Dict = {
   "profile.fieldEmail": "البريد الإلكتروني",
   "profile.fieldCountry": "البلد",
   "profile.fieldBio": "نبذة قصيرة",
-  "profile.fieldAvatar": "رابط الصورة الشخصية",
+  "profile.fieldAvatar": "الصورة الشخصية",
   "profile.save": "حفظ التغييرات",
   "profile.saving": "جاري الحفظ…",
   "profile.saved": "تم تحديث الملف الشخصي.",
