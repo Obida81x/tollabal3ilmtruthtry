@@ -47,6 +47,14 @@ export default function HomePage() {
         subtitle={t("home.subtitle")}
       />
       <div className="px-6 lg:px-10 py-8 max-w-5xl mx-auto space-y-8">
+        <aside className="rounded-2xl border bg-card px-6 py-5 space-y-3">
+          <h2 className="text-xl font-semibold">{lang==="ar"?"أهلًا بك في مجتمع طلبة العلم":"Welcome to our community"}</h2>
+          <p>{lang==="ar"?"ابدأ بقراءة باب من كتاب، ثم شارك فائدة مع مصدرها.":"Read a chapter and share a takeaway with its source."}</p>
+          <div className="flex flex-wrap gap-4 text-primary underline underline-offset-4">
+            <Link href="/library">{t("nav.library")}</Link><Link href="/sessions">{t("nav.sessions")}</Link>
+            <Link href="/feed">{t("nav.feed")}</Link>
+            <a href="/about.html">{lang==="ar"?"عن المنصة وآداب المشاركة":"About and guidelines"}</a>
+          </div></aside>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {stats.map((s) => {
             const Icon = s.icon;

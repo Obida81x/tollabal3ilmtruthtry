@@ -274,7 +274,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </>
           )}
 
-          <main className="flex-1 pb-20 lg:pb-0">{children}</main>
+          <main className="flex-1 pb-20 lg:pb-0">
+          {Number(navigator.userAgent.match(/TollabMobile\/(\d+)/)?.[1])<3 && <Link href="/download" className="block text-center text-sm py-3 bg-accent font-semibold">يتوفر تحديث لأندرويد · تنزيل الإصدار 1.2.0</Link>}
+          {children}</main>
 
           <footer className="hidden lg:flex items-center justify-center gap-2 border-t border-border py-4 text-xs text-muted-foreground">
             <UserCircle className="h-3 w-3" />

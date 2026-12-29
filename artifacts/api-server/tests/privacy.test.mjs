@@ -640,6 +640,12 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http("/profile/gender-request",{gender:"female"},{testuser:"3"})).status,400);
     const reason="أخطأت عند اختيار القسم أثناء إنشاء الحساب";
     assert.equal((await http("/profile/gender-request",{gender:"female",reason},{testuser:"3"})).status,200);
+    const [pending]=(await http("/management/gender",undefined,{testuser:"2"})).data;
+    assert.equal((await http("/management/gender",{...pending,approve:false},{testuser:"3"})).status,403);
+    assert.equal((await http("/management/gender",{...pending,approve:false},{testuser:"2"})).status,200);
+    assert.equal((await pg.query("select gender from users where id=3")).rows[0].gender,"male");
+    assert.equal((await http("/profile/gender-request",{gender:"female",reason},{testuser:"3"})).status,200);
+    assert.equal((await http("/management/gender",{...pending,approve:true},{testuser:"2"})).status,409);
     const [row]=(await http("/management/gender",undefined,{testuser:"2"})).data;
     assert.equal(row.id,3);assert.equal(row.reason,reason);
     const decide=()=>http("/management/gender",{...row,approve:true},{testuser:"2"});
