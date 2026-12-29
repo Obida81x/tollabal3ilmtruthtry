@@ -9,6 +9,7 @@ router.get("/sitemap.xml", (_req, res): void => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${base}/</loc></url>
   <url><loc>${base}/download</loc></url>
+  <url><loc>${base}/about.html</loc></url>
   <url><loc>${base}/privacy.html</loc></url>
   <url><loc>${base}/terms.html</loc></url>
 </urlset>`;

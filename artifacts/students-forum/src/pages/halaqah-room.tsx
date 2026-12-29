@@ -117,6 +117,7 @@ export default function HalaqahRoomPage() {
     let uploaded = false;
     try {
       const result = await uploadMedia(file);
+      if(result.kind!=="audio"||!result.url)throw new Error("audio");
       if (current.current !== epoch) return;
       uploaded = true;
       await post.mutateAsync({
@@ -162,10 +163,15 @@ export default function HalaqahRoomPage() {
         "audio/ogg;codecs=opus",
         "audio/webm",
       ].find((m) => MediaRecorder.isTypeSupported(m));
-      const mr = new MediaRecorder(stream, {
+      // بعض نسخ WebView تعلن دعم الترميز ثم ترفض إعداد معدل البت.
+      let mr: MediaRecorder;
+      try {mr = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
         audioBitsPerSecond: 48000,
-      });
+      }); mr.start() } catch {
+        mr=new MediaRecorder(stream);
+        mr.start()
+      }
       const chunks: Blob[] = [];
       let failed = false,
         limit = false;
@@ -181,9 +187,11 @@ export default function HalaqahRoomPage() {
         if (current.current !== epoch) return;
         mediaRecorderRef.current = null;
         setIsRecording(false);
-        const mime = (chunks[0]?.type || mr.mimeType)
+        const container = (chunks[0]?.type || mr.mimeType || mimeType || "")
           .split(";")[0]!
-          .toLowerCase();
+          .trim().toLowerCase();
+        // مصدر المسجل صوت حصراً حتى عندما يسمي النظام الحاوية فيديو.
+        const mime=container.replace(/^video\/(webm|mp4)$/,"audio/$1").replace("audio/x-m4a","audio/mp4");
         const ext = (
           {
             "audio/webm": "webm",
@@ -204,7 +212,6 @@ export default function HalaqahRoomPage() {
         }
         void sendVoice(file);
       };
-      mr.start();
       mediaRecorderRef.current = mr;
       setIsRecording(true);
       const timer = window.setTimeout(() => {

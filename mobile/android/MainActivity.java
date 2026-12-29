@@ -16,7 +16,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> upload;
     private PermissionRequest recording;
     private boolean internal(Uri u) {
-        return u!=null && "https".equals(u.getScheme()) && SITE.substring(8).equals(u.getEncodedAuthority());
+        return u!=null && "https".equals(u.getScheme()) && (SITE.substring(8).equals(u.getEncodedAuthority())||(SITE.substring(8)+":443").equals(u.getEncodedAuthority()));
     }
     private void external(Uri u) {
         if (!"https".equals(u.getScheme())) return;
@@ -40,7 +40,7 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString()+" TollabMobile/1");
+        s.setUserAgentString(s.getUserAgentString()+" TollabMobile/3");
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
     }
     private void finishAudio(boolean ok){
         if(recording==null)return;
-        if(ok)recording.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else recording.deny();
+        if(ok&&web.getUrl()!=null&&internal(Uri.parse(web.getUrl())))recording.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else recording.deny();
         recording=null;
     }
     public void onRequestPermissionsResult(int code,String[] perms,int[] results){
@@ -99,6 +99,6 @@ public final class MainActivity extends Activity {
     public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     protected void onPause(){CookieManager.getInstance().flush();web.onPause();super.onPause();}
     protected void onResume(){super.onResume();web.onResume();}
-    protected void onDestroy(){if(upload!=null)upload.onReceiveValue(null);web.destroy();super.onDestroy();}
+    protected void onDestroy(){finishAudio(false);if(upload!=null)upload.onReceiveValue(null);web.destroy();super.onDestroy();}
 }
 // نهاية التطبيق

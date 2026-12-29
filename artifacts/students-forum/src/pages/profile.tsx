@@ -166,6 +166,9 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
       if(request&&newEmail.trim().toLowerCase()===currentEmail.trim().toLowerCase()){
         setError(ar?"أدخل بريدًا مختلفًا عن البريد الحالي.":"Enter a different email address.");return;
       }
+      if(request&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail.trim())){
+        setError(ar?"راجع كتابة البريد الجديد وامتداد النطاق.":"Check the new email address.");return;
+      }
       const payload = request ? { newEmail: newEmail.trim().toLowerCase(), currentPassword } : { code, newCode };
       // لا نرسل كلمة المرور لمسار الخادم القديم إذا كانت نسخة المعاينة متصلة به.
       const action = request ? "email-change/request" : "email-change/confirm";
@@ -187,6 +190,7 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
       const status = err && typeof err === "object" && "status" in err ? err.status : 0;
       if(!status)setError(ar?"تعذر الاتصال. تأكد من الإنترنت ثم حاول مجددًا.":"Connection failed.");
       else if(Number(status)>=500&&status!==503)setError(ar?"حدث خطأ بالخادم. حاول لاحقاً ("+status+").":"Server error "+status);
+      else if(status===400&&step===1)setError(ar?"راجع صيغة البريد وكلمة مرور المنصة.":"Check your email format and password.");
       else if(status===403)setError(ar?"تأكد من كلمة مرور حساب مجتمع طلبة العلم، لا كلمة مرور Gmail.":"Enter your community account password.");
       else if(status===409)setError(ar?"هذا العنوان غير متاح. جرّب بريدًا آخر.":"This address is unavailable.");
       else if(status===401)setError(ar?"انتهت الجلسة، سجّل الدخول مجددًا.":"Please sign in again.");
@@ -215,9 +219,10 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
             <p className="text-xs text-muted-foreground"><span className="font-medium">{currentEmail}</span></p>
             <div>
               <Label>{t("security.newEmail")}</Label>
-              <Input type="email" dir="ltr" disabled={loading} value={newEmail} onChange={e => setNewEmail(e.target.value)} required autoFocus />
+              <Input type="email" dir="ltr" autoCapitalize="none" autoCorrect="off" autoComplete="off" maxLength={254} disabled={loading} value={newEmail} onChange={e => setNewEmail(e.target.value)} required autoFocus />
             </div>
             <div>
+              <p className="text-xs mb-2">{ar?"استخدم كلمة مرور مجتمع طلبة العلم. إذا نسيتها، استعدها أولًا من صفحة الدخول.":"Use your platform password. Reset it from sign-in if forgotten."}</p>
               <Label htmlFor="current-password">{t("security.currentPassword")}</Label>
               <Input id="current-password" placeholder={ar?"كلمة مرور حساب المنصة":"Community account password"} type="password" disabled={loading} autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} required />
             </div>

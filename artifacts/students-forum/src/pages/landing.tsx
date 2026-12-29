@@ -176,6 +176,7 @@ export default function LandingPage() {
         {/* بداية روابط تعريف التطبيق العامة */}
         <p className="px-4 mb-3 leading-6">Tollab Al3ilm · {lang === "ar" ? "نستخدم خدمات Google عند تفعيلها لتأكيد البريد وإرسال الرموز وربط الحساب وإنشاء مجالس Meet." : "When enabled, Google services support verification emails, account linking and Meet sessions."}</p>
         <nav className="flex justify-center flex-wrap gap-5 mb-4 text-sm text-primary underline underline-offset-4">
+          <a href="/about.html">{lang==="ar"?"عن المنصة وآداب المشاركة":"About and guidelines"}</a>
           <a href="/privacy.html">{lang === "ar" ? "سياسة الخصوصية" : "Privacy policy"}</a>
           <a href="/terms.html">{lang === "ar" ? "شروط الاستخدام" : "Terms of service"}</a>
         </nav>

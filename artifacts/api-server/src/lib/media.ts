@@ -36,7 +36,8 @@ export async function inspectMedia(buffer: Buffer, declared: string) {
   if (!buffer.length || buffer.length > maxBytes) return null;
   const detected = await fileTypeFromBuffer(buffer).catch(() => undefined);
   if (!detected) return null;
-  const requested = aliases.get(declared) ?? declared;
+  const base = declared.split(";")[0]!.trim().toLowerCase();
+  const requested = aliases.get(base) ?? base;
   let mime = formats.get(detected.ext);
   // قد يستخدم مسجل الصوت في المتصفح حاوية WebM أو MP4 نفسها التي يستخدمها الفيديو.
   if (detected.ext === "webm" && requested === "audio/webm") mime = requested;
