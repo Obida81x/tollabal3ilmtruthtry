@@ -1,0 +1,28 @@
+name: Android compile check
+on:
+  push:
+    branches: [feature/android-150]
+    paths: ['mobile/android/**', '.github/workflows/android-check.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Compile without production keys
+        working-directory: mobile/android
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          gradle --no-daemon assembleDebug -PofflineCompileCheck

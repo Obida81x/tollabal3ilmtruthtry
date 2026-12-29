@@ -1,6 +1,12 @@
 plugins {
     id 'com.android.application' version '8.7.3'
-    id 'com.google.gms.google-services' version '4.4.2'
+    id 'com.google.gms.google-services' version '4.4.2' apply false
+}
+// فحص الترجمة فقط دون أسرار. بناء الإصدار الفعلي يحتاج إعداد المشروع.
+if (!project.hasProperty('offlineCompileCheck')) {
+    apply plugin: 'com.google.gms.google-services'
+} else if (gradle.startParameter.taskNames != ['assembleDebug']) {
+    throw new GradleException('Debug check only')
 }
 android {
     namespace 'org.tollabal3ilm.community'
