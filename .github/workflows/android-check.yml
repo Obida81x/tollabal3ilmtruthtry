@@ -21,11 +21,8 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
-      - uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: false
       - name: Compile without production keys
         working-directory: mobile/android
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           gradle --no-daemon assembleDebug -PofflineCompileCheck
