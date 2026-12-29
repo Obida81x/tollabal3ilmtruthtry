@@ -136,10 +136,11 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   await pg.exec(dm);
   await pg.exec(`
     CREATE TABLE posts(id serial primary key,user_id int,content text);
-    CREATE TABLE post_comments(id serial primary key,post_id int,user_id int,content text,created_at timestamptz default now());
     CREATE TABLE chat_groups(id serial primary key,name text,gender text,description text,cover_image_url text,created_at timestamptz default now());
     CREATE TABLE chat_messages(id serial primary key,group_id int,user_id int,content text,audio_url text,created_at timestamptz default now());
   `);
+  const commentsMigration = await readFile("../../lib/db/migrations/post-comments.sql","utf8");
+  await pg.exec(commentsMigration);
   const migration = await readFile(
     "../../lib/db/migrations/account-security.sql",
     "utf8",
@@ -388,6 +389,25 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     (await http("/users", undefined, headers)).status;
   const lastCode = () => mail.at(-1).text.match(/[0-9]{6}/)[0];
 
+  await t.test("عرض التعليقات وإضافتها بجلسة حقيقية من قاعدة فارغة",async()=>{
+    await pg.exec("INSERT INTO posts(id,user_id,content) VALUES(1,1,'test')");
+    const path="/posts/1/comments",me=await login();
+    assert.equal((await http(path)).status,401);
+    assert.equal((await http(path,{content:"ممنوع"})).status,401);
+    assert.deepEqual((await http(path,undefined,me.cookie)).data,[]);
+    assert.equal((await http(path,{content:"   "},me.cookie)).status,400);
+    assert.equal((await http(path,{content:"تعليق"},me.cookie)).status,201);
+    const [row]=(await http(path,undefined,me.bearer)).data;
+    assert.equal(row.content,"تعليق");
+    assert.equal(row.author.email,undefined);
+    assert.equal(row.author.passwordHash,undefined);
+    await http("/auth/logout",{},me.cookie);
+  });
+  await t.test("إعادة ترقية التعليقات تبقي الصفوف والفهارس", async()=>{
+    await pg.exec(commentsMigration);
+    assert.deepEqual((await pg.query("SELECT content FROM post_comments WHERE post_id=1")).rows,[{content:"تعليق"}]);
+    assert.equal((await pg.query("SELECT indexname FROM pg_indexes WHERE tablename='post_comments' AND indexname IN ('post_comments_post_idx','post_comments_created_idx')")).rows.length,2);
+  });
   await t.test("خمس محاولات دخول فاشلة ثم انتظار وانتهاء المهلة", async () => {
     const wrong = { username: "STUDENT", password: "incorrect" };
     for (let i = 0; i < 5; i++)
@@ -645,15 +665,6 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http("/direct/42",undefined,me)).data.messages.length,0);
     await pg.exec("UPDATE users SET is_active=false WHERE id=42");
     assert.equal((await http("/direct/42",msg,me)).status,403);
-  });
-  await t.test("إضافة التعليقات وقراءتها دون تسريب بيانات الحساب",async()=>{
-    await pg.exec("INSERT INTO posts(id,user_id,content) VALUES(1,1,'test')");
-    const path="/posts/1/comments",me={testuser:"1"};
-    assert.equal((await http(path)).status,401);
-    assert.equal((await http(path,{content:"   "},me)).status,400);
-    assert.equal((await http(path,{content:"تعليق"},me)).status,201);
-    const [row]=(await http(path,undefined,me)).data;
-    assert.equal(row.content,"تعليق");assert.equal(row.author.email,undefined);
   });
   await t.test("آخر رسالة صوتية تظهر بعد 200 رسالة",async()=>{
     await pg.exec("INSERT INTO chat_groups(id,gender) VALUES(1,'male'); INSERT INTO chat_messages(group_id,user_id,content) SELECT 1,1,'test' FROM generate_series(1,202)");
