@@ -13,6 +13,11 @@ router.get(
   healthCheck(() => pool.query("SELECT id FROM direct_messages LIMIT 0")),
 );
 
+// اختبار مسار قراءة التعليقات دون سحب أي محتوى أو أسماء.
+router.get("/healthz/comments", healthCheck(() => pool.query(
+  "SELECT c.id,c.post_id,c.user_id,c.content,c.created_at,u.display_name FROM post_comments c JOIN users u ON u.id=c.user_id LIMIT 0"
+)));
+
 // فحص الجداول للمشرف الرئيسي فقط. لا نسحب سجلات الأعضاء أو نعيد أسماء الجداول.
 router.get(
   "/healthz/tables",
