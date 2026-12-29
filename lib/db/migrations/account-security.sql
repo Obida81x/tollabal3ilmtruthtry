@@ -1,5 +1,7 @@
 -- بداية ترقية الحماية: تُطبّق قبل تشغيل الخادم الجديد، ولا تعدّل حسابات الأعضاء.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
+SELECT pg_advisory_xact_lock(62019045);
 CREATE TABLE IF NOT EXISTS auth_limits (
   bucket varchar(64) PRIMARY KEY,
   attempts integer NOT NULL DEFAULT 0,

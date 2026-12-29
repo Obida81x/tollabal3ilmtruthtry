@@ -95,6 +95,7 @@ router.post("/chat/groups", requireUser, async (req, res): Promise<void> => {
   }
 
   const { name, description, gender } = parsed.data;
+  if(!info.isMainAdmin && gender!==info.gender){res.sendStatus(403);return}
   const [group] = await db
     .insert(chatGroupsTable)
     .values({

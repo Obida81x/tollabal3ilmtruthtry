@@ -37,7 +37,7 @@ async function sendViaResend(input: SendEmailInput) {
         "User-Agent": "TollabAl3ilm/1.0",
       },
       body: JSON.stringify({
-        from: `Students of Islamic Law <${config.from}>`,
+        from: `مجتمع طلبة العلم <${config.from}>`,
         to: [input.to],
         subject: input.subject,
         text: input.text,
@@ -87,7 +87,7 @@ async function sendViaGmailApi(input: SendEmailInput) {
       disableUrlAccess: true,
     });
     const { message } = await composer.sendMail({
-      from: { name: "Students of Islamic Law", address: config.from },
+      from: { name: "مجتمع طلبة العلم", address: config.from },
       to: { name: "", address: input.to },
       subject: input.subject,
       text: input.text,
@@ -164,7 +164,7 @@ export async function sendEmail(input: SendEmailInput): Promise<{
 
   try {
     await transporter.sendMail({
-      from: `Students of Islamic Law <${from}>`,
+      from: `مجتمع طلبة العلم <${from}>`,
       to: input.to,
       subject: input.subject,
       text: input.text,

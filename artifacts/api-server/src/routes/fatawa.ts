@@ -54,7 +54,7 @@ router.get("/fatawa", requireUser, async (req, res): Promise<void> => {
           .limit(1);
         askerName = u?.displayName ?? null;
       }
-      return serializeFatwa(f, askerName);
+      return { ...serializeFatwa(f, askerName), mine: f.userId === userId };
     }),
   );
   res.json(result);
@@ -282,19 +282,35 @@ router.post(
       res.status(404).json({ error: "Not found" });
       return;
     }
-    if (fatwa.userId !== userId) {
+    if (fatwa.userId !== userId || req.body?.consent !== true) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
-    if (fatwa.status !== "answered") {
+    if (
+      fatwa.status !== "answered" ||
+      !fatwa.answeredAt ||
+      req.body?.answeredAt !== fatwa.answeredAt.toISOString()
+    ) {
       res.status(400).json({ error: "Can only publish answered fatawa" });
       return;
     }
     const [updated] = await db
       .update(fatawaTable)
+      // موافقة السائل تخص النسخة التي قرأها فقط.
       .set({ status: "published" })
-      .where(eq(fatawaTable.id, id))
+      .where(
+        and(
+          eq(fatawaTable.id, id),
+          eq(fatawaTable.status, "answered"),
+          eq(fatawaTable.userId, userId),
+          eq(fatawaTable.answeredAt, fatwa.answeredAt!),
+        ),
+      )
       .returning();
+    if (!updated) {
+      res.sendStatus(409);
+      return;
+    }
     res.json(serializeFatwa(updated!, null));
   },
 );

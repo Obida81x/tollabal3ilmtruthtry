@@ -1,3 +1,4 @@
+import {AppManagement} from "./download";
 import { useEffect, useState } from "react";
 import {
   Shield,
@@ -29,7 +30,7 @@ import {
   useAdminRevokeMufti,
   useAdminListFatawa,
   useAnswerFatwa,
-  usePublishFatwa,
+
   getAdminListUsersQueryKey,
   getListMeetingsQueryKey,
   getListBooksQueryKey,
@@ -300,7 +301,7 @@ function AdminFatawaQueue() {
     query: { queryKey: getAdminListFatawaQueryKey() },
   });
   const answer = useAnswerFatwa();
-  const publish = usePublishFatwa();
+
 
   const [answeringId, setAnsweringId] = useState<number | null>(null);
   const [draftAnswer, setDraftAnswer] = useState("");
@@ -427,19 +428,6 @@ function AdminFatawaQueue() {
                       <Pencil className="h-4 w-4" />
                       {f.answerText ? t("common.details") : t("admin.fatawa.answer")}
                     </Button>
-                    {f.answerText && f.status === "answered" && (
-                      <Button
-                        size="sm"
-                        className="gap-1"
-                        disabled={publish.isPending}
-                        onClick={() =>
-                          publish.mutate({ id: f.id }, { onSuccess: invalidate })
-                        }
-                        data-testid={`button-publish-fatwa-${f.id}`}
-                      >
-                        {publish.isPending ? t("admin.fatawa.publishing") : t("admin.fatawa.publish")}
-                      </Button>
-                    )}
                     {f.status === "published" && (
                       <Badge className="gap-1">
                         <ShieldCheck className="h-3 w-3" /> {t("admin.fatawa.published")}
@@ -1404,7 +1392,9 @@ export default function AdminPage() {
                   {t("admin.tabs.settings")}
                 </TabsTrigger>
               )}
+              {me.isMainAdmin && <TabsTrigger value="downloads">التطبيق والطلبات</TabsTrigger>}
             </TabsList>
+            {me.isMainAdmin && <TabsContent value="downloads"><AppManagement/></TabsContent>}
             <TabsContent value="members">
               <AdminMembers me={me} />
             </TabsContent>

@@ -1,3 +1,4 @@
+import {GoogleOptions} from "@/components/GoogleOptions";
 import { replaceLocalToken } from "@/lib/auth";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -134,6 +135,7 @@ export default function LoginPage() {
                 {login.isPending ? t("common.signingIn") : t("common.signIn")}
               </Button>
             </form>
+            <GoogleOptions mode="login"/>
             <p className="mt-4 text-sm text-center">
               <Link
                 href="/forgot-password"

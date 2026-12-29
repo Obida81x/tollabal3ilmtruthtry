@@ -38,6 +38,17 @@ const STATUS_META: Record<string, { label: string; icon: React.ElementType; vari
 
 // نهاية حالات الفتوى
 
+// بداية موافقة صاحب الفتوى بعد قراءة الإجابة
+function Consent({id,answeredAt}:{id:number;answeredAt:string}){
+ const [checked,check]=useState(false), [error,fail]=useState(false);
+ const cache=useQueryClient();
+ return <div className="space-y-2"><label className="flex items-center gap-2"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>أوافق على نشر سؤالي وإجابته للعموم دون إظهار اسمي. راجعت النص للتأكد من خلوه من معلوماتي الشخصية.</label>
+ <Button disabled={!checked} onClick={async()=>{
+ const r=await fetch('/api/fatawa/'+id+'/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,answeredAt})}).catch(()=>null);
+ if(!r?.ok)fail(true);else await cache.invalidateQueries({queryKey:getListFatawaQueryKey()});
+ }}>نشر الفتوى</Button>{error&&<p role="alert">تعذر النشر. حدّث الصفحة وحاول مجدداً.</p>}</div>
+}
+// نهاية موافقة السائل
 export default function FatawaPage() {
   const user = useRequireAuth();
   const { t } = useTranslation();
@@ -199,6 +210,8 @@ export default function FatawaPage() {
                       {t(meta.label)}
                     </Badge>
                   </div>
+                  {f.status==="answered"&&(f as {mine?:boolean}).mine&&<Consent key={String(f.answeredAt)} id={f.id} answeredAt={String(f.answeredAt)}/>}
+                  {f.status==="published"&&<Badge>منشورة</Badge>}
                   {f.category && (
                     <Badge variant="outline" className="text-xs">{f.category}</Badge>
                   )}

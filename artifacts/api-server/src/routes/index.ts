@@ -1,4 +1,6 @@
+import googleRouter from "./google";
 import { Router, type IRouter } from "express";
+import community from "./community";
 import healthRouter from "./health";
 import sitemapRouter from "./sitemap";
 import authRouter from "./auth";
@@ -20,6 +22,8 @@ import supportRouter from "./support";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(community);
+router.use(googleRouter);
 router.use(sitemapRouter);
 router.use(authRouter);
 router.use(usersRouter);

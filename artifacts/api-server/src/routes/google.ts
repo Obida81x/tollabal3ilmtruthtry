@@ -1,0 +1,196 @@
+import { Router } from "express";
+import { OAuth2Client } from "google-auth-library";
+import { randomBytes, createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db, settingsTable, usersTable } from "@workspace/db";
+import { startSession } from "../lib/sessions";
+import { requireUser } from "../lib/auth";
+import { allow, tooMany } from "../lib/limits";
+// بداية تسجيل Google. الربط يتطلب جلسة قائمة وبريداً مطابقاً ولا يعتمد الدخول على البريد وحده.
+declare module "express-session" {
+  interface SessionData {
+    googleFlow?: { state: string; time: number; linkId: number | null };
+  }
+}
+const router = Router();
+function client() {
+  const {
+    GOOGLE_LOGIN_ID: id,
+    GOOGLE_LOGIN_SECRET: secret,
+    GOOGLE_LOGIN_CALLBACK: callback,
+  } = process.env;
+  return id && secret && callback?.startsWith("https://")
+    ? new OAuth2Client(id, secret, callback)
+    : null;
+}
+function meetConfig() {
+  const {
+    MEET_CLIENT_ID: id,
+    MEET_CLIENT_SECRET: secret,
+    MEET_REFRESH_TOKEN: token,
+  } = process.env;
+  return id && secret && token ? { id, secret, token } : null;
+}
+router.get("/google/options", (_req, res) => {
+  res.json({ login: !!client(), meet: !!meetConfig() });
+});
+router.post("/google/start", async (req, res) => {
+  const oauth = client();
+  if (!oauth) {
+    res.sendStatus(503);
+    return;
+  }
+  if (
+    !req.is("application/json") ||
+    Boolean(req.body?.link) !== Boolean(req.userId)
+  ) {
+    res.sendStatus(400);
+    return;
+  }
+  if (!(await allow("google-start", req.ip ?? "unknown", 60)))
+    return tooMany(res);
+  const state = randomBytes(32).toString("hex");
+  req.session.googleFlow = {
+    state,
+    time: Date.now(),
+    linkId: req.userId ?? null,
+  };
+  res.json({
+    url: oauth.generateAuthUrl({
+      state,
+      scope: ["openid", "email"],
+      prompt: "select_account",
+      access_type: "online",
+    }),
+  });
+});
+router.get("/google/callback", async (req, res) => {
+  const flow = req.session.googleFlow,
+    oauth = client();
+  const fail = () => res.redirect("/login?google=failed");
+  if (
+    !flow ||
+    Date.now() - flow.time > 600000 ||
+    flow.state !== req.query.state ||
+    typeof req.query.code !== "string" ||
+    !oauth ||
+    flow.linkId !== (req.userId ?? null)
+  ) {
+    fail();
+    return;
+  }
+  delete req.session.googleFlow;
+  try {
+    const { tokens } = await oauth.getToken(req.query.code);
+    if (!tokens.id_token) {
+      fail();
+      return;
+    }
+    const payload = (
+      await oauth.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: process.env.GOOGLE_LOGIN_ID!,
+      })
+    ).getPayload();
+    if (!payload?.sub || !payload.email_verified || !payload.email) {
+      fail();
+      return;
+    }
+    const key =
+      "google:" + createHash("sha256").update(payload.sub).digest("base64url");
+    const [binding] = await db
+      .select()
+      .from(settingsTable)
+      .where(eq(settingsTable.key, key));
+    const id = flow.linkId ?? Number(binding?.value);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      fail();
+      return;
+    }
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, id));
+    if (
+      !user?.isActive ||
+      user.email?.toLowerCase() !== payload.email.toLowerCase()
+    ) {
+      fail();
+      return;
+    }
+    if (flow.linkId) {
+      const inserted = await db
+        .insert(settingsTable)
+        .values({ key, value: String(id) })
+        .onConflictDoNothing()
+        .returning();
+      if (!inserted.length && binding?.value !== String(id)) {
+        fail();
+        return;
+      }
+      res.redirect("/profile/" + id + "?google=linked");
+      return;
+    }
+    if (!(await startSession(req, user, true))) {
+      fail();
+      return;
+    }
+    res.redirect("/home");
+  } catch {
+    fail();
+  }
+});
+router.post("/google/unlink", requireUser, async (req, res) => {
+  const { and, like } = await import("drizzle-orm");
+  await db
+    .delete(settingsTable)
+    .where(
+      and(
+        like(settingsTable.key, "google:%"),
+        eq(settingsTable.value, String(req.userId)),
+      ),
+    );
+  res.json({ ok: true });
+});
+// نهاية الدخول وبداية إنشاء مجلس بحساب المنصة المخصص للمشرفين
+router.post("/google/meet", requireUser, async (req, res) => {
+  const [me] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, req.userId!));
+  if (!me?.isAdmin || !me.isActive) {
+    res.sendStatus(403);
+    return;
+  }
+  const cfg = meetConfig();
+  if (!cfg) {
+    res.sendStatus(503);
+    return;
+  }
+  if (!(await allow("meet", String(me.id), 10))) return tooMany(res);
+  try {
+    const oauth = new OAuth2Client(cfg.id, cfg.secret);
+    oauth.setCredentials({ refresh_token: cfg.token });
+    const { token } = await oauth.getAccessToken();
+    if (!token) throw Error();
+    const response = await fetch("https://meet.googleapis.com/v2/spaces", {
+      method: "POST",
+      body: "{}",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw Error();
+    const { meetingUri } = (await response.json()) as { meetingUri: string };
+    if (!/^https:\/\/meet\.google\.com\/[a-z-]+$/.test(meetingUri))
+      throw Error();
+    res.json({ url: meetingUri });
+  } catch {
+    res.sendStatus(502);
+  }
+});
+// نهاية إنشاء المجلس
+export default router;

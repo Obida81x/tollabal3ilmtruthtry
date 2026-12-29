@@ -1,3 +1,5 @@
+import {GoogleOptions} from "@/components/GoogleOptions";
+import {GenderRequest} from "./download";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { ArrowLeft, ArrowRight, MapPin, Calendar, Pencil, ShieldCheck, Key, Mail, UserCheck } from "lucide-react";
@@ -444,6 +446,8 @@ export default function ProfilePage() {
                     {t("security.settings")}
                   </h2>
                   <div className="flex flex-wrap gap-3">
+                    <GenderRequest gender={user.gender}/>
+                    <GoogleOptions mode="link"/>
                     <Button variant="outline" size="sm" className="gap-2" onClick={() => setPwdOpen(true)} data-testid="button-change-password">
                       <Key className="h-4 w-4" /> {t("security.changePassword")}
                     </Button>

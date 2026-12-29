@@ -28,7 +28,7 @@ export default function RegisterPage() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const register = useRegister();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   useSEO({
     titleAr: "إنشاء حساب | مجتمع طلاب العلم الشرعي",
     titleEn: "Register | Tollabal3ilm Community",
@@ -47,6 +47,20 @@ export default function RegisterPage() {
   });
   const [error, setError] = useState<string | null>(null);
 
+  // بداية إرسال الرمز. تغيير البريد يبطل التحدي المعروض.
+  const [challenge,setChallenge]=useState("");
+  const [code,setCode]=useState("");
+  const [sending,setSending]=useState(false);
+  const ar=lang==="ar";
+  async function sendCode(){
+    setError(null);setSending(true);
+    try{
+      const r=await fetch("/api/auth/register/code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:form.email.trim()})});
+      if(!r.ok) {setError(r.status===429?(ar?"انتظر قبل طلب رمز آخر.":"Please wait before retrying."):(ar?"تعذر إرسال الرمز. تأكد من البريد أو حاول لاحقاً.":"Check the address or retry later."));return}
+      setChallenge((await r.json()).challenge);setCode("");
+    }catch{setError(ar?"تعذر الاتصال":"Connection failed")}finally{setSending(false)}
+  }
+  // نهاية إرسال الرمز
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -54,10 +68,11 @@ export default function RegisterPage() {
       setError(t("register.selectGender"));
       return;
     }
+    if(!challenge){void sendCode();return}
     register.mutate(
       {
         data: {
-          username: form.username.trim(),
+          ...{challenge,code}, username: form.username.trim(),
           displayName: form.displayName.trim(),
           email: form.email.trim(),
           password: form.password,
@@ -145,7 +160,7 @@ export default function RegisterPage() {
                   id="email"
                   type="email"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  disabled={sending} onChange={(e) => {setChallenge("");setCode("");setForm({ ...form, email: e.target.value })}}
                   placeholder={t("register.emailPlaceholder")}
                   maxLength={254}
                   required
@@ -157,6 +172,10 @@ export default function RegisterPage() {
                 </p>
               </div>
               <div>
+                <div className="grid gap-2 mb-4">
+                  <Button type="button" variant="outline" disabled={sending||!form.email} onClick={sendCode}>{sending?"…":challenge?(ar?"إعادة إرسال الرمز":"Resend code"):(ar?"إرسال رمز التحقق":"Send verification code")}</Button>
+                  {challenge&&<label>{ar?"أدخل الرمز المرسل إلى بريدك خلال عشر دقائق":"Enter the emailed code within ten minutes"}<Input required dir="ltr" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label>}
+                </div>
                 <Label htmlFor="password">{t("register.password")}</Label>
                 <Input
                   id="password"

@@ -37,6 +37,8 @@ nodemailer.createTransport = () => ({
 const bundle = await build({
   stdin: {
     contents: `
+    export {default as questions} from './src/routes/fatawa';
+    export {default as community} from './src/routes/community';
     export {default as auth} from './src/routes/auth';
     export {default as users} from './src/routes/users';
     export {default as admin} from './src/routes/admin';
@@ -102,7 +104,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     if (req.headers.testuser) req.userId = Number(req.headers.testuser);
     next();
   });
-  app.use(auth, users, admin, applications);
+  app.use(fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -110,6 +112,8 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     await pg.close();
   });
   await pg.exec(`
+    CREATE TABLE fatawa(id serial primary key,user_id int,mufti_id int,question_text text,category text,is_anonymous boolean,answer_text text,answer_audio_url text,status text,created_at timestamptz default now(),answered_at timestamptz);
+    CREATE TABLE settings(id serial primary key,key text unique,value text,updated_at timestamp default now());
     CREATE TABLE users(id serial PRIMARY KEY, username text UNIQUE, display_name text, email text,
       gender text, country text, bio text, avatar_url text, is_admin boolean default false,
       is_main_admin boolean default false, is_mufti boolean default false, is_active boolean default true,
@@ -162,21 +166,30 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   });
   const ownEmail = async () => (await call("/auth/me")).data.user.email;
 
+  async function enroll(email){
+    const response=await call("/auth/register/code",{email});
+    assert.equal(response.status,200);
+    return {challenge:response.data.challenge,code:mail.pop().text.match(/[0-9]{6}/)[0]};
+  }
   // بداية اختبارات الفصل بين الحساب الحالي والبيانات العامة
   await t.test("التسجيل يحتفظ بالبريد الخاص ويمنع التكرار", async () => {
-    const first = await call("/auth/register", account);
+    assert.equal((await call("/auth/register",account)).status,400);
+    const proof=await enroll(old);
+    assert.equal((await call("/auth/register",{...account,...proof,code:"000000"})).status,400);
+    assert.equal((await call("/auth/register",{...account,...proof,email:"fake@example.test"})).status,400);
+    const first = await call("/auth/register", {...account,...proof});
     assert.equal(first.status, 201);
     assert.equal(first.data.email, old);
     assert.equal(
-      (await call("/auth/register", { ...account, username: "another" }))
+      (await call("/auth/register", { ...account, username: "another",...proof }))
         .status,
-      409,
+      400,
     );
     assert.equal(
       (
         await call("/auth/register", {
           ...account,
-          username: "other",
+          username: "other", ...await enroll("other@example.test"),
           email: "other@example.test",
         })
       ).status,
@@ -543,7 +556,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     const owner = await login(password, "other");
     const applicant = await http("/auth/register", {
       ...account,
-      username: "applicant",
+      username: "applicant", ...await enroll("applicant@example.test"),
       email: "applicant@example.test",
     });
     const headers = { authorization: "Bearer " + applicant.data.token };
@@ -582,5 +595,33 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
       assert.deepEqual(outcomes[0], outcomes[3]);
     },
   );
+  await t.test("روابط المتاجر وصلاحيات المراجعة",async()=>{
+    const path="/management/stores";
+    const data=[{name:"Store",url:"https://example.org/store",enabled:true},{name:"Other",url:"https://example.org/hidden",enabled:false}];
+    assert.equal((await http(path)).status,401);
+    assert.equal((await http(path, data,{testuser:"3"},"PUT")).status,403);
+    assert.equal((await http(path,[{...data[0],url:"javascript:alert(1)"}],{testuser:"2"},"PUT")).status,400);
+    assert.equal((await http(path,data,{testuser:"2"},"PUT")).status,200);
+    assert.deepEqual((await http("/app/stores")).data,[data[0]]);
+    assert.equal((await http("/profile/gender-request",{gender:"female"},{testuser:"3"})).status,200);
+    const [row]=(await http("/management/gender",undefined,{testuser:"2"})).data;
+    assert.equal(row.id,3);
+    const decide=()=>http("/management/gender",{...row,approve:true},{testuser:"2"});
+    assert.equal((await decide()).status,200);
+    assert.equal((await decide()).status,409);
+    assert.equal((await pg.query("select gender from users where id=3")).rows[0].gender,"female");
+  });
+  await t.test("النشر بموافقة السائل فقط وعلى نفس الإجابة",async()=>{
+    const answeredAt=new Date().toISOString();
+    await pg.query("INSERT INTO fatawa (user_id,question_text,answer_text,status,answered_at) VALUES(1,'question','answer','answered',$1)",[answeredAt]);
+    const send=(user,consent,stamp=answeredAt)=>http('/fatawa/1/publish',{consent,answeredAt:stamp},{testuser:String(user)});
+    assert.equal((await send(2,true)).status,403);
+    assert.equal((await send(1,false)).status,403);
+    assert.equal((await send(1,true,'stale')).status,400);
+    assert.equal((await send(1,true)).status,200);
+    const item=(await http('/fatawa/public')).data[0];
+    assert.equal(item.userId,undefined);
+    assert.equal(item.askerName,undefined);
+  });
   // نهاية اختبارات الجلسات
 });

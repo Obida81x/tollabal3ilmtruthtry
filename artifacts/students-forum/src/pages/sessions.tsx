@@ -1,3 +1,4 @@
+import {GoogleOptions} from "@/components/GoogleOptions";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Video, Radio, Calendar, Plus } from "lucide-react";
@@ -221,6 +222,7 @@ function CreateLiveBroadcastDialog() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="meeting-link">{t("sessions.create.link")}</Label>
+            {user?.isAdmin && <GoogleOptions mode="meet" onMeet={setLiveUrl}/>}
             <Input
               id="meeting-link"
               type="url"

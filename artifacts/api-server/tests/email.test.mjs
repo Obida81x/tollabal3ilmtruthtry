@@ -36,7 +36,7 @@ test("اختيار مزود البريد وإرسال الأكواد", async (t)
   assert.equal(options.headers.Authorization, "Bearer test");
   assert.ok(options.signal instanceof AbortSignal);
   assert.deepEqual(JSON.parse(options.body), {
-    from: "Students of Islamic Law <sender@example.test>", to: [input.to],
+    from: "مجتمع طلبة العلم <sender@example.test>", to: [input.to],
     text: input.text, subject: input.subject, html: input.html, reply_to: input.replyTo,
   });
   // رفض الطلب أو غياب المعرّف أو انقطاع الشبكة لا يؤدي لإرسال مكرر.

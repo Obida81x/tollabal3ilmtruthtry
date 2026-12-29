@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -16,6 +16,8 @@ async function buildAll() {
 
   await esbuild({
     entryPoints: [path.resolve(artifactDir, "src/index.ts")],
+    // نضمّن ملف الترقية المعتمد نفسه في حزمة الخادم.
+    define: { __ACCOUNT_SQL__: JSON.stringify(await readFile(path.resolve(artifactDir,"../../lib/db/migrations/account-security.sql"),"utf8")) },
     platform: "node",
     bundle: true,
     format: "esm",

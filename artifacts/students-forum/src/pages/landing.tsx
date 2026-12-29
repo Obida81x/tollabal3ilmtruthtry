@@ -102,6 +102,7 @@ export default function LandingPage() {
                 <ArrowRight className={lang === "ar" ? "h-4 w-4 rotate-180" : "h-4 w-4"} />
               </Link>
             </Button>
+            <Button asChild variant="outline" size="lg"><Link href="/download">{t("nav.download")}</Link></Button>
             <Button asChild size="lg" variant="outline" data-testid="button-hero-login">
               <Link href="/login">{t("landing.iHaveAccount")}</Link>
             </Button>

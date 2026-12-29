@@ -22,7 +22,9 @@ import { issueCode, replacePassword } from "../lib/password-codes";
 import { startSession, clearSession, revokeAll } from "../lib/sessions";
 import { allow, clearLoginAttempts, tooMany } from "../lib/limits";
 
+import { requestEnrollment, validEnrollment } from "../lib/enrollment";
 const router: IRouter = Router();
+router.post("/auth/register/code",requestEnrollment);
 
 router.post("/auth/register", async (req, res): Promise<void> => {
   const parsed = RegisterBody.safeParse(req.body);
@@ -53,6 +55,10 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     return;
   }
 
+  if (!await validEnrollment(normalizedEmail,req.body)) {
+    res.status(400).json({error:"رمز التحقق غير صحيح أو منتهي الصلاحية"});
+    return;
+  }
   // بداية الحجز: التسجيل وتأكيد تغيير البريد يتشاركان القفل لنفس العنوان.
   const { hash, salt } = hashPassword(password);
   const user = await db.transaction(async (tx) => {

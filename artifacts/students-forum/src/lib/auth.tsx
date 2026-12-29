@@ -70,7 +70,7 @@ export function useRequireAuth(): CurrentUser {
 }
 
 // بداية إدارة الجلسة المحلية: لا نترك رمز الحساب السابق في أي من المخزنين.
-export function replaceLocalToken(token?: string, remember = false) {
+export function replaceLocalToken(_token?: string, _remember = false) {
   for (const name of ["localStorage", "sessionStorage"] as const) {
     try {
       window[name].removeItem("auth_token");
@@ -78,13 +78,7 @@ export function replaceLocalToken(token?: string, remember = false) {
       // قد يمنع المتصفح التخزين. تبقى الجلسة المحمية في ملف الارتباط.
     }
   }
-  if (token) {
-    try {
-      (remember ? localStorage : sessionStorage).setItem("auth_token", token);
-    } catch {
-      // يبقى تسجيل الدخول ممكناً عبر ملف الارتباط.
-    }
-  }
+  // نعتمد على ملف ارتباط HttpOnly لنفس الموقع في المتصفح وتطبيق الجوال.
 }
 
 export function finishLogout() {

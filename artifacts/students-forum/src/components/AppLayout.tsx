@@ -13,6 +13,7 @@ import {
   Shield,
   Scale,
   Menu,
+  Download,
   X,
   ChevronRight,
 } from "lucide-react";
@@ -42,6 +43,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     { path: "/tests", labelKey: "nav.tests", icon: GraduationCap, testId: "link-nav-tests" },
     { path: "/members", labelKey: "nav.members", icon: Users, testId: "link-nav-members" },
     { path: "/fatawa", labelKey: "nav.fatawa", icon: Scale, testId: "link-nav-fatawa" },
+    {path:"/download", labelKey:"nav.download", icon:Download,testId:"link-download"},
     ...(user?.isAdmin
       ? [{ path: "/admin", labelKey: "nav.admin", icon: Shield, testId: "link-nav-admin" }]
       : []),

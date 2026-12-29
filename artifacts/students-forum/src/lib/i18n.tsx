@@ -137,7 +137,7 @@ const en: Dict = {
   "register.displayName": "Display name",
   "register.email": "Email",
   "register.emailPlaceholder": "you@example.com",
-  "register.emailHint": "Used for sign-in recovery only.",
+  "register.emailHint": "Required for verification and account recovery.",
   "register.password": "Password",
   "register.passwordHint": "At least 6 characters.",
   "register.iAmA": "I am a",
@@ -387,6 +387,7 @@ const en: Dict = {
 
   // Navigation
   "nav.admin": "Admin",
+  "nav.download":"Download our app",
 
   // Uploads
   "upload.image": "Add image",
@@ -652,7 +653,7 @@ const ar: Dict = {
   "register.displayName": "الاسم الظاهر",
   "register.email": "البريد الإلكتروني",
   "register.emailPlaceholder": "you@example.com",
-  "register.emailHint": "يُستخدم لاستعادة تسجيل الدخول فقط.",
+  "register.emailHint": "مطلوب لتأكيد التسجيل واستعادة الحساب.",
   "register.password": "كلمة المرور",
   "register.passwordHint": "ستة أحرف على الأقل.",
   "register.iAmA": "أنا",
@@ -902,6 +903,7 @@ const ar: Dict = {
 
   // Navigation
   "nav.admin": "الإدارة",
+  "nav.download":"حمّل تطبيقنا",
 
   // Uploads
   "upload.image": "إضافة صورة",
