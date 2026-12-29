@@ -17,7 +17,10 @@ async function buildAll() {
   await esbuild({
     entryPoints: [path.resolve(artifactDir, "src/index.ts")],
     // نضمّن ملف الترقية المعتمد نفسه في حزمة الخادم.
-    define: { __ACCOUNT_SQL__: JSON.stringify(await readFile(path.resolve(artifactDir,"../../lib/db/migrations/account-security.sql"),"utf8")) },
+    define: { __ACCOUNT_SQL__: JSON.stringify((await Promise.all(
+      ["account-security.sql", "direct-messages.sql"].map(file =>
+        readFile(path.resolve(artifactDir,"../../lib/db/migrations",file),"utf8"))
+    )).join("\n")) },
     platform: "node",
     bundle: true,
     format: "esm",

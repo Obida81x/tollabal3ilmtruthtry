@@ -165,10 +165,10 @@ router.get(
       .from(chatMessagesTable)
       .innerJoin(usersTable, eq(usersTable.id, chatMessagesTable.userId))
       .where(eq(chatMessagesTable.groupId, parsed.data.id))
-      .orderBy(asc(chatMessagesTable.createdAt))
+      .orderBy(desc(chatMessagesTable.createdAt),desc(chatMessagesTable.id))
       .limit(200);
     res.json(
-      rows.map((r) => ({
+      rows.reverse().map((r) => ({
         id: r.msg.id,
         groupId: r.msg.groupId,
         userId: r.msg.userId,

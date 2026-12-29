@@ -1,3 +1,4 @@
+import {Inbox} from "./components/Discussion";
 import DownloadPage from "@/pages/download";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -38,6 +39,8 @@ const queryClient = new QueryClient({
 function Routes() {
   return (
     <Switch>
+      <Route path="/messages/:id" component={Inbox}/>
+      <Route path="/messages" component={Inbox}/>
       <Route path="/download" component={DownloadPage} />
       <Route path="/" component={LandingPage} />
       <Route path="/login" component={LoginPage} />

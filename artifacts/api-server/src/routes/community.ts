@@ -53,9 +53,25 @@ async function stores() {
 router.get("/app/stores", async (_req, res) => {
   res.json((await stores()).filter((s) => s.enabled));
 });
+// قبول قراءة الطلبات القديمة، واشتراط السبب للقرارات الجديدة.
+const reasonSchema = z
+  .string()
+  .trim()
+  .min(10)
+  .max(1000)
+  .refine((s) => /\p{L}/u.test(s));
+function readRequest(value: string) {
+  if (value === "male" || value === "female")
+    return { target: value, reason: "" };
+  const parsed = z
+    .object({ target: z.enum(["male", "female"]), reason: reasonSchema })
+    .safeParse(JSON.parse(value));
+  return parsed.success ? parsed.data : null;
+}
 router.post("/profile/gender-request", requireUser, async (req, res) => {
   const gender = req.body?.gender;
-  if (gender !== "male" && gender !== "female") {
+  const reason = reasonSchema.safeParse(req.body?.reason);
+  if (!reason.success || (gender !== "male" && gender !== "female")) {
     res.sendStatus(400);
     return;
   }
@@ -66,10 +82,25 @@ router.post("/profile/gender-request", requireUser, async (req, res) => {
     res.sendStatus(409);
     return;
   }
-  await db
-    .insert(settings)
-    .values({ key: "gender:" + me.id, value: gender })
-    .onConflictDoNothing();
+  const saved = await db.transaction(async (tx) => {
+    const key = "gender:" + me.id;
+    // السماح باستبدال الطلب القديم غير المبرر برقم طلب جديد.
+    await tx
+      .delete(settings)
+      .where(and(eq(settings.key, key), eq(settings.value, gender)));
+    return tx
+      .insert(settings)
+      .values({
+        key,
+        value: JSON.stringify({ target: gender, reason: reason.data }),
+      })
+      .onConflictDoNothing()
+      .returning({ id: settings.id });
+  });
+  if (!saved.length) {
+    res.sendStatus(409);
+    return;
+  }
   res.json({ ok: true });
 });
 // نهاية طلبات الأعضاء وبداية إعدادات المشرف الرئيسي
@@ -101,19 +132,20 @@ router.put("/management/stores", async (req, res) => {
   res.json(data.data);
 });
 router.get("/management/gender", async (_req, res) => {
-  res.json(
-    await db
-      .select({
-        id: users.id,
-        username: users.username,
-        gender: users.gender,
-        target: settings.value,
-        request: settings.id,
-      })
-      .from(settings)
-      .innerJoin(users, sql`${settings.key} = 'gender:' || ${users.id}::text`)
-      .where(like(settings.key, "gender:%")),
-  );
+  const requests = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      gender: users.gender,
+      target: settings.value,
+      request: settings.id,
+    })
+    .from(settings)
+    .innerJoin(users, sql`${settings.key} = 'gender:' || ${users.id}::text`)
+    .where(like(settings.key, "gender:%"));
+  res
+    .set("Cache-Control", "no-store")
+    .json(requests.map((r) => ({ ...r, ...readRequest(r.target) })));
 });
 router.post("/management/gender", async (req, res) => {
   const result = z
@@ -135,11 +167,22 @@ router.post("/management/gender", async (req, res) => {
   const ok = await db.transaction(async (tx) => {
     const [row] = await tx
       .delete(settings)
-      .where(and(eq(settings.key, "gender:" + id), eq(settings.id, request)))
+      .where(
+        and(
+          eq(settings.key, "gender:" + id),
+          eq(settings.id, request),
+          approve ? sql`${settings.value} NOT IN ('male','female')` : undefined,
+        ),
+      )
       .returning();
-    if (!row || !["male", "female"].includes(row.value)) return false;
+    if (!row) return false;
+    const data = readRequest(row.value);
     if (approve) {
-      await tx.update(users).set({ gender: row.value }).where(eq(users.id, id));
+      if (!data?.reason) return false;
+      await tx
+        .update(users)
+        .set({ gender: data.target })
+        .where(eq(users.id, id));
       await revokeAll(tx, id);
     }
     return true;

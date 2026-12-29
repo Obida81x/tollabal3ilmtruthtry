@@ -15,7 +15,11 @@ const requestBody = z.object({
   newEmail: z.string().trim().toLowerCase().max(254).email(),
   currentPassword: z.string().min(1).max(1024),
 });
-const digits = z.string().regex(/^[0-9]{6}$/);
+const digits = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15)))
+  .pipe(z.string().regex(/^[0-9]{6}$/));
 const confirmation = z.object({ code: digits, newCode: digits });
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -140,16 +144,32 @@ emailChangeRouter.post(
     const deliver = (to: string, value: string) =>
       sendEmail({
         to,
-        subject: "تأكيد تغيير البريد في طلبة العلم",
-        text: `رمز تأكيد تغيير البريد هو ${value}. صلاحيته عشر دقائق. لا تشاركه مع أحد. إذا لم تطلب التغيير فتجاهل الرسالة.`,
+        subject:
+          to === from
+            ? "رمز البريد الحالي | مجتمع طلبة العلم"
+            : "رمز البريد الجديد | مجتمع طلبة العلم",
+        text: `رمز البريد ${to === from ? "الحالي" : "الجديد"} هو ${value}. صلاحيته عشر دقائق. لا تشاركه مع أحد. إذا لم تطلب التغيير فتجاهل الرسالة.`,
       });
-    const first = await deliver(from, code);
-    if (!first.delivered || !(await deliver(newEmail, newCode)).delivered) {
+    const [first, second] = await Promise.all([
+      deliver(from, code),
+      deliver(newEmail, newCode),
+    ]);
+    if (!first.delivered || !second.delivered) {
       await db
         .update(emailChangesTable)
         .set({ consumedAt: new Date() })
         .where(eq(emailChangesTable.id, pending.id));
-      res.status(503).json({ error: "Email delivery unavailable." });
+      res
+        .status(503)
+        .json({
+          error: "Email delivery unavailable.",
+          failed:
+            !first.delivered && !second.delivered
+              ? "both"
+              : !first.delivered
+                ? "current"
+                : "new",
+        });
       return;
     }
     res.json({ ok: true });

@@ -10,7 +10,7 @@ const router = Router();
 router.get("/healthz", healthCheck());
 router.get(
   "/healthz/db",
-  healthCheck(() => pool.query("SELECT 1")),
+  healthCheck(() => pool.query("SELECT id FROM direct_messages LIMIT 0")),
 );
 
 // فحص الجداول للمشرف الرئيسي فقط. لا نسحب سجلات الأعضاء أو نعيد أسماء الجداول.

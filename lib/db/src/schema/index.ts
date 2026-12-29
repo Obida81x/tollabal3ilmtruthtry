@@ -10,3 +10,4 @@ export * from "./fatawa";
 export * from "./admin-applications";
 export * from "./settings";
 export * from "./email-changes";
+export * from "./direct";

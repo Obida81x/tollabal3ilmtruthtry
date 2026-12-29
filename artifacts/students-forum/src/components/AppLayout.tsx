@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   Home,
   MessagesSquare,
+  Mail,
   Users,
   BookOpen,
   GraduationCap,
@@ -38,6 +39,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     { path: "/home", labelKey: "nav.dashboard", icon: Home, testId: "link-nav-home" },
     { path: "/feed", labelKey: "nav.feed", icon: Newspaper, testId: "link-nav-feed" },
     { path: "/halaqah", labelKey: "nav.halaqah", icon: MessagesSquare, testId: "link-nav-halaqah" },
+    {path:"/messages",labelKey:"nav.messages",icon:Mail,testId:"link-messages"},
     { path: "/sessions", labelKey: "nav.sessions", icon: Video, testId: "link-nav-sessions" },
     { path: "/library", labelKey: "nav.library", icon: BookOpen, testId: "link-nav-library" },
     { path: "/tests", labelKey: "nav.tests", icon: GraduationCap, testId: "link-nav-tests" },

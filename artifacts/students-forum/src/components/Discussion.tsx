@@ -1,0 +1,274 @@
+import { useState, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { customFetch } from "@workspace/api-client-react";
+import { Link, useRoute } from "wouter";
+import { MessageCircle, Send } from "lucide-react";
+import { AppLayout } from "./AppLayout";
+import { Button } from "./ui/button";
+import { useTranslation } from "@/lib/i18n";
+import { useAuth, useRequireAuth } from "@/lib/auth";
+
+type Person = { id: number; displayName: string; username: string };
+type Entry = {
+  id: number;
+  userId: number;
+  createdAt: string;
+  content: string;
+  author?: Person;
+};
+type Thread = { messages: Entry[]; peer?: Person; more?: boolean };
+// لا نحتفظ بالمراسلات عند مغادرة المحادثة أو تبديل الحساب.
+export function Discussion({
+  path,
+  direct = false,
+}: {
+  path: string;
+  direct?: boolean;
+}) {
+  const { user } = useAuth(),
+    ar = useTranslation().lang === "ar";
+  const [open, toggle] = useState(direct),
+    [text, set] = useState(""),
+    [busy, wait] = useState(false),
+    [problem, fail] = useState("");
+  const [before, older] = useState<number>();
+  const box = useRef<HTMLDivElement>(null);
+  const url = before ? path + "?before=" + before : path;
+  const q = useQuery<Thread>({
+    queryKey: ["discussion", user?.id, url],
+    enabled: open && !!user,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: direct && !before ? 6000 : false,
+    queryFn: async ({ signal }) =>
+      direct
+        ? customFetch<Thread>(url, { signal, cache: "no-store" })
+        : {
+            messages: await customFetch<Entry[]>(path, {
+              signal,
+              cache: "no-store",
+            }),
+          },
+  });
+  const latest = q.data?.messages.at(-1)?.id;
+  useEffect(() => {
+    if (direct && box.current && !before)
+      box.current.scrollTop = box.current.scrollHeight;
+  }, [latest, before, direct]);
+  const send = async () => {
+    if (busy || !text.trim()) return;
+    wait(true);
+    fail("");
+    try {
+      await customFetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text.trim() }),
+      });
+      set("");
+      await q.refetch();
+    } catch {
+      fail(
+        ar
+          ? "تعذّر الإرسال. تحقق من الاتصال وصلاحية المحادثة."
+          : "Could not send. Check connection and permissions.",
+      );
+      await q.refetch();
+    } finally {
+      wait(false);
+    }
+  };
+  return (
+    <section className="mt-3 border-t pt-2">
+      {!direct && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        >
+          <MessageCircle />
+          {ar ? "التعليقات" : "Comments"} {q.data?.messages.length}
+        </Button>
+      )}
+      {open &&
+        (q.isError ? (
+          <div role="alert">
+            {ar
+              ? "تعذّر فتح النقاش. قد لا تتوفر لك صلاحية الوصول."
+              : "Conversation unavailable."}{" "}
+            <Button variant="outline" onClick={() => q.refetch()}>
+              {ar ? "إعادة المحاولة" : "Retry"}
+            </Button>
+          </div>
+        ) : q.isLoading ? (
+          <p>…</p>
+        ) : (
+          <>
+            {q.data?.peer && (
+              <h2 className="font-bold py-3">
+                {q.data.peer.displayName} <bdi>@{q.data.peer.username}</bdi>
+              </h2>
+            )}
+            {q.data?.more && (
+              <Button
+                variant="ghost"
+                onClick={() => older(q.data?.messages[0]?.id)}
+              >
+                {ar ? "رسائل أقدم" : "Older messages"}
+              </Button>
+            )}
+            <div ref={box} className="space-y-2 overflow-y-auto max-h-[48dvh]">
+              {!q.data?.messages.length && (
+                <p className="text-sm text-muted-foreground py-3">
+                  {ar
+                    ? direct
+                      ? "ابدأ المحادثة"
+                      : "كن أول من يعلّق"
+                    : "Start the discussion"}
+                </p>
+              )}
+              {q.data?.messages.map((m) => (
+                <article
+                  key={m.id}
+                  className={
+                    "rounded-xl p-3 w-fit max-w-[92%] " +
+                    (m.userId === user?.id
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted " + (direct ? "ms-auto" : ""))
+                  }
+                >
+                  {m.author && (
+                    <Link
+                      className="font-semibold text-sm"
+                      href={"/profile/" + m.userId}
+                    >
+                      {m.author.displayName}
+                    </Link>
+                  )}
+                  <p dir="auto" className="whitespace-pre-wrap break-words">
+                    {m.content}
+                  </p>
+                  <time className="text-xs opacity-80">
+                    {new Date(m.createdAt).toLocaleString(ar ? "ar" : "en")}
+                  </time>
+                </article>
+              ))}
+            </div>
+            {before ? (
+              <Button onClick={() => older(undefined)}>
+                {ar ? "أحدث الرسائل" : "Latest messages"}
+              </Button>
+            ) : (
+              <form
+                className="mt-3 flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send();
+                }}
+              >
+                <textarea
+                  aria-label={ar ? "النص" : "Text"}
+                  className="bg-background border p-3 rounded-xl flex-1 min-w-0"
+                  rows={2}
+                  maxLength={1000}
+                  value={text}
+                  disabled={busy}
+                  onChange={(e) => set(e.target.value)}
+                  placeholder={
+                    ar
+                      ? direct
+                        ? "اكتب رسالة خاصة"
+                        : "اكتب تعليقًا"
+                      : direct
+                        ? "Private message"
+                        : "Add comment"
+                  }
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  aria-label={ar ? "إرسال" : "Send"}
+                  disabled={!text.trim() || busy}
+                >
+                  <Send />
+                </Button>
+              </form>
+            )}
+          </>
+        ))}
+      {problem && <p role="alert">{problem}</p>}
+    </section>
+  );
+}
+export function Inbox() {
+  const me = useRequireAuth(),
+    ar = useTranslation().lang === "ar";
+  const [, params] = useRoute("/messages/:id"),
+    id = params?.id;
+  const q = useQuery({
+    queryKey: ["inbox", me?.id],
+    enabled: !!me && !id,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: 15000,
+    queryFn: ({ signal }) =>
+      customFetch<Person[]>("/api/direct", { signal, cache: "no-store" }),
+  });
+  if (!me) return null;
+  return (
+    <AppLayout>
+      <main className="max-w-2xl mx-auto p-5">
+        <h1 className="font-bold text-2xl">
+          {ar ? "الرسائل الخاصة" : "Private messages"}
+        </h1>
+        <p className="text-sm text-muted-foreground my-3">
+          {ar
+            ? "المراسلة متاحة بين الإخوة فقط أو بين الأخوات فقط."
+            : "Private messaging is limited to members of the same gender."}
+        </p>
+        {id ? (
+          <>
+            <Link href="/messages" className="underline">
+              {ar ? "كل المحادثات" : "All conversations"}
+            </Link>
+            <Discussion
+              key={me.id + ":" + id}
+              direct
+              path={"/api/direct/" + Number(id)}
+            />
+          </>
+        ) : (
+          <>
+            <Link href="/members" className="text-primary underline">
+              {ar ? "افتح ملف عضو لبدء محادثة" : "Start from a member profile"}
+            </Link>
+            {q.isError ? (
+              <p role="alert">
+                {ar ? "تعذر تحميل الرسائل" : "Unable to load messages"}
+              </p>
+            ) : q.isLoading ? (
+              "…"
+            ) : !q.data?.length ? (
+              <p className="my-4">
+                {ar ? "لا توجد محادثات بعد" : "No conversations yet"}
+              </p>
+            ) : (
+              q.data.map((u) => (
+                <Link
+                  key={u.id}
+                  href={"/messages/" + u.id}
+                  className="block my-3 p-4 bg-card rounded-xl border"
+                >
+                  {u.displayName} <bdi>@{u.username}</bdi>
+                </Link>
+              ))
+            )}
+          </>
+        )}
+      </main>
+    </AppLayout>
+  );
+}
+// نهاية واجهة المحادثات

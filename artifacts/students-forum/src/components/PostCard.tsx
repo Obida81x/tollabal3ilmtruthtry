@@ -1,3 +1,4 @@
+import {Discussion} from "./Discussion";
 import { Heart, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -152,6 +153,7 @@ export function PostCard({ post }: { post: Post }) {
             <span data-testid={`text-likes-${post.id}`}>{post.likeCount}</span>
           </Button>
         </div>
+        {user && <Discussion path={`/api/posts/${post.id}/comments`} />}
       </CardContent>
     </Card>
   );
