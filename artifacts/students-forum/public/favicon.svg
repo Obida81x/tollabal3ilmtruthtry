@@ -1,3 +1,6 @@
-<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>مجتمع طلبة العلم</title>
+  <rect width="256" height="256" fill="#003d39"/>
+  <path fill="#fff5e6" d="M124 195Q100 180 87 188L67 208Q60 212 61 204L65 184Q65 182 62 182A17 17 0 0 1 45 165V101A17 17 0 0 1 62 84C85 84 124 96 124 115ZM132 195V115C132 96 171 84 194 84A17 17 0 0 1 211 101V165A17 17 0 0 1 194 182Q154 180 132 195Z"/>
+  <path fill="#ffba08" stroke="#ffba08" stroke-width="4" stroke-linejoin="round" d="M128 50L133 55H139V61L144 66L139 71V77H133L128 82L123 77H117V71L112 66L117 61V55H123Z"/>
 </svg>

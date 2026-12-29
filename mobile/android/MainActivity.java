@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state){
         super.onCreate(state);
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.WHITE);
+        frame.setBackgroundColor(Color.parseColor("#003D39"));
         frame.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i.consumeSystemWindowInsets();
