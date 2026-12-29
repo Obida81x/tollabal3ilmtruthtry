@@ -2,39 +2,277 @@ import { useState, useEffect, useRef } from "react";
 import { Mic, Square, Send, ImagePlus, X, LoaderCircle } from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
 import { uploadMedia } from "@/lib/upload";
-// بداية مشاركة الرابط دون تسريب رابط ملف الوسائط
-export function Share({ path }: { path: string }) {
-  const [copy, set] = useState("");
-  async function share() {
-    const url = new URL(path, location.origin).href;
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { useAuth } from "@/lib/auth";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import {
+  Copy,
+  Users,
+  Mail,
+  BookOpen,
+  ArrowRight,
+  PlusCircle,
+} from "lucide-react";
+// بداية المشاركة داخل المنصة. نشارك مرجع المحتوى دون نسخ ملفات صاحبه.
+type Destination = {
+  id: number;
+  name?: string;
+  displayName?: string;
+  username?: string;country?:string;
+  gender: string;
+  isActive?: boolean;
+};
+export function Share({ path, onOpen }: { path: string; onOpen?: () => void }) {
+  const { user } = useAuth(),
+    client = useQueryClient();
+  const [open, setOpen] = useState(false),
+    [tab, pick] = useState(""),
+    [term, search] = useState(""),
+    [note, say] = useState(""),
+    [busy, set] = useState(false),
+    [fallback, manual] = useState(false),
+    [done, mark] = useState(false);
+  const url = new URL(path, location.origin).href;
+  const rooms = tab === "group",
+    post = path.startsWith("/benefit/");
+  const [word,lookup]=useState("")
+  const clean=term.trim().replace(/^@/,"").trim()
+  useEffect(()=>{const t=setTimeout(()=>lookup(clean),250);return()=>clearTimeout(t)},[clean])
+  const list = useQuery({
+    queryKey: ["shareTargets", user?.id, tab,rooms?"":word],
+    enabled: open && !!tab && !!user&&(rooms||!!word&&word===clean),
+    gcTime: 0,
+    queryFn: () =>
+      customFetch<Destination[]>(
+        rooms ? "/api/chat/groups" : "/api/users?gender=" + user?.gender+"&q="+encodeURIComponent(word),
+        { cache: "no-store" },
+      ),
+  });
+  const filtered = list.data?.filter(
+    (x) =>
+      x.gender === user?.gender &&
+      (rooms || (x.id !== user?.id && x.isActive !== false)) &&
+      [x.name, x.displayName, x.username,x.country]
+        .join(" ")
+        .toLowerCase()
+        .includes(clean.toLowerCase()),
+  );
+  function change(name: string) {
+    pick(name);
+    search("");
+    say("");
+    manual(false);
+    mark(false);
+  }
+  async function submit(id?: number) {
+    if (busy || done) return;
+    set(true);
+    say("");
     try {
-      if (navigator.share) {
-        await navigator.share({ title: "مجتمع طلبة العلم", url });
-        return;
-      }
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      set("تم النسخ");
-      setTimeout(() => set(""), 2100);
+      const endpoint = id
+        ? rooms
+          ? "/api/chat/groups/" + id + "/messages"
+          : "/api/direct/" + id
+        : "/api/stories";
+      await customFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: url }),
+      });
+      mark(true);
+      say(id ? "تم إرسال الرابط" : "تمت إضافة الفائدة إلى قصتك لمدة ٢٤ ساعة");
+      void client.invalidateQueries({ queryKey: [id ? "inbox" : "stories"] });
+      if (id) void client.invalidateQueries({ queryKey: ["/api/chat/groups"] });
     } catch {
-      window.prompt("انسخ رابط المشاركة", url);
+      say("تعذّرت المشاركة. تحقّق من الاتصال وصلاحية المراسلة.");
+    } finally {
+      set(false);
     }
   }
+  const style =
+    "flex w-full items-center gap-3 rounded-2xl hover:bg-muted px-3 py-3 text-start";
   return (
-    <button
-      type="button"
-      aria-label="مشاركة"
-      onClick={share}
-      className="inline-flex items-center justify-center gap-1 p-2 rounded-full hover:bg-primary/10"
-    >
-      <Send size={18} />
-      {copy}
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label="مشاركة"
+        className="inline-flex items-center p-2 rounded-full hover:bg-primary/10"
+        onClick={() => {
+          change("");
+          onOpen?.();
+          setOpen(true);
+        }}
+      >
+        <Send size={18} />
+      </button>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          if (!busy) setOpen(v);
+        }}
+      >
+        <DialogContent
+          dir="rtl"
+          className="w-[94vw] max-w-md max-h-[83dvh] overflow-y-auto rounded-3xl gap-2"
+        >
+          <DialogTitle className="text-center">
+            {tab
+              ? rooms
+                ? "إرسال إلى حلقة"
+                : "إرسال رسالة خاصة"
+              : post
+                ? "مشاركة الفائدة"
+                : "مشاركة القصة"}
+          </DialogTitle>
+          {done ? (
+            <button className={style} onClick={() => setOpen(false)}>
+              تم
+            </button>
+          ) : !tab ? (
+            <div className="divide-y">
+              <button className={style} onClick={() => change("group")}>
+                <Users size={20} />
+                الحلقات
+              </button>
+              <button className={style} onClick={() => change("dm")}>
+                <Mail size={20} />
+                الرسائل الخاصة
+              </button>
+              <button
+                className={style}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    say("تم نسخ الرابط");
+                  } catch {
+                    manual(true);
+                    say("حدّد الرابط وانسخه");
+                  }
+                }}
+              >
+                <Copy size={20} />
+                نسخ الرابط
+              </button>
+              {fallback && (
+                <input
+                  aria-label="الرابط"
+                  className="p-2 w-full"
+                  readOnly
+                  dir="ltr"
+                  value={url}
+                  onFocus={(e) => e.target.select()}
+                />
+              )}
+              {post && (
+                <button
+                  disabled={busy}
+                  className={style}
+                  onClick={() => submit()}
+                >
+                  <PlusCircle size={20} />
+                  نشر في قصتي
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <button
+                disabled={busy}
+                className="flex gap-2 text-sm"
+                onClick={() => change("")}
+              >
+                <ArrowRight size={18} />
+                رجوع
+              </button>
+              <input
+                value={term}
+                placeholder="بحث…"
+                onChange={(e) => search(e.target.value)}
+                className="bg-muted rounded-xl p-3 w-full"
+              />
+              <div className="max-h-[42dvh] overflow-y-auto">
+                {!rooms&&!clean?"ابحث بالاسم أو المستخدم أو البلد":!rooms&&clean!==word?"…":list.isError ? (
+                  <button onClick={() => list.refetch()}>إعادة المحاولة</button>
+                ) : list.isLoading ? (
+                  "…"
+                ) : !filtered?.length ? (
+                  "لا توجد نتائج"
+                ) : (
+                  filtered.map((x) => (
+                    <button
+                      disabled={busy}
+                      key={x.id}
+                      className={style}
+                      onClick={() => submit(x.id)}
+                    >
+                      <span className="min-w-0 flex-1 break-words">
+                        {x.displayName || x.name}
+                        {x.username && (
+                          <bdi className="block text-sm opacity-75">
+                            @{x.username}
+                          </bdi>
+                        )}
+                      </span>
+                      <Send size={17} />
+                      إرسال
+                    </button>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+          {note && (
+            <p className="bg-muted text-center p-3 rounded-xl" role="status">
+              {note}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
+export function SharedText({ text }: { text: string }) {
+  const local = text.startsWith(location.origin + "/")
+    ? text.slice(location.origin.length)
+    : "";
+  const benefit = /^\/benefit\/([1-9]\d*)$/.exec(local);
+  if (!benefit && !/^\/home\?story=[1-9]\d*$/.test(local)) return <>{text}</>;
+  return benefit ? (
+    <SharedBenefit id={Number(benefit[1])} />
+  ) : (
+    <a className="underline" href={local}>
+      مشاهدة القصة ↗
+    </a>
+  );
+}
+function SharedBenefit({ id }: { id: number }) {
+  const { data, isError } = useQuery({
+    queryKey: ["sharePreview", id],
+    queryFn: () =>
+      customFetch<{ author: { displayName: string }; content: string }>(
+        "/api/posts/" + id,
+      ),
+    staleTime: 60000,
+    retry: false,
+  });
+  return (
+    <Link
+      href={"/benefit/" + id}
+      className="block bg-card text-card-foreground text-start p-4 rounded-2xl text-base border space-y-2"
+    >
+      <span className="flex gap-2 font-semibold text-primary">
+        <BookOpen size={20} />
+        {data?.author?.displayName || "فائدة"}
+      </span>
+      <span className="line-clamp-4 whitespace-pre-line">
+        {isError ? "تعذّر عرض المعاينة" : data?.content}
+      </span>
+      <span className="block text-primary text-sm">فتح الفائدة ↗</span>
+    </Link>
+  );
+}
+// نهاية المشاركة
 export type FileInfo = {
   id?: string;
   url?: string;

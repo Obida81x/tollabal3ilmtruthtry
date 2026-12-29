@@ -83,6 +83,13 @@ async function fetchPostsWithMeta(postIds: number[], viewerId: number | null) {
     }));
 }
 
+// منشورات صاحب الجلسة فقط مع تصفح الأقدم بعد أول صفحة
+router.get("/profile/posts",requireUser,async(req,res)=>{
+ const before=Number(req.query.before??2147483648)
+ if(!Number.isSafeInteger(before)||before<1||before>2147483648){res.sendStatus(400);return}
+ const ids=await db.select({id:postsTable.id}).from(postsTable).where(and(eq(postsTable.userId,req.userId!),sql`${postsTable.id}<${before}::bigint`)).orderBy(desc(postsTable.id)).limit(25)
+ res.set("Cache-Control","private, no-store").json({posts:await fetchPostsWithMeta(ids.slice(0,24).map(p=>p.id),req.userId!),next:ids.length>24?ids[23]!.id:null})
+})
 router.get("/posts", async (req, res): Promise<void> => {
   const ids = await db
     .select({ id: postsTable.id })

@@ -5,7 +5,7 @@ import {
   Home,
   MessagesSquare,
   Mail,
-  Users,
+  Users,Search,
   BookOpen,
   GraduationCap,
   Video,
@@ -42,7 +42,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     { path: "/sessions", labelKey: "nav.sessions", icon: Video, testId: "link-nav-sessions" },
     { path: "/library", labelKey: "nav.library", icon: BookOpen, testId: "link-nav-library" },
     { path: "/tests", labelKey: "nav.tests", icon: GraduationCap, testId: "link-nav-tests" },
-    { path: "/members", labelKey: "nav.members", icon: Users, testId: "link-nav-members" },
+    user?.isAdmin||user?.isMainAdmin?{path:"/members",labelKey:"nav.members",icon:Users,testId:"link-nav-members"}:{path:"/search",labelKey:"nav.search",icon:Search,testId:"link-search"},
     { path: "/fatawa", labelKey: "nav.fatawa", icon: Scale, testId: "link-nav-fatawa" },
     {path:"/about",labelKey:"nav.about",icon:Newspaper,testId:"link-about"},
     {path:"/download", labelKey:"nav.download", icon:Download,testId:"link-download"},
@@ -110,7 +110,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   data-testid="link-current-profile"
                   className="flex items-center gap-3 px-2 py-2 rounded-md hover:bg-sidebar-accent transition-colors"
                 >
-                  <InitialsAvatar name={user.displayName} size="md" testId="avatar-current" />
+                  <InitialsAvatar src={user.avatarUrl} name={user.displayName} size="md" testId="avatar-current" />
                   <div className="flex-1 min-w-0">
                     <div className="truncate text-sm font-medium" data-testid="text-current-name">
                       {user.displayName}
@@ -154,7 +154,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               {user&&<HubLink/>}<LanguageToggle />
               {user ? (
                 <Link href={`/profile/${user.id}`} data-testid="link-mobile-profile">
-                  <InitialsAvatar name={user.displayName} size="sm" />
+                  <InitialsAvatar src={user.avatarUrl} name={user.displayName} size="sm" />
                 </Link>
               ) : (
                 <>
@@ -223,7 +223,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {/* User info */}
                 {user && (
                   <div className="px-4 py-3 border-b border-border flex items-center gap-3">
-                    <InitialsAvatar name={user.displayName} size="md" />
+                    <InitialsAvatar src={user.avatarUrl} name={user.displayName} size="md" />
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm truncate">{user.displayName}</div>
                       <div className="text-xs text-muted-foreground truncate">@{user.username}</div>
@@ -276,7 +276,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           )}
 
           <main className="flex-1 pb-20 lg:pb-0">
-          {Number(navigator.userAgent.match(/TollabMobile\/(\d+)/)?.[1])<4 && <Link href="/download" className="block text-center text-sm py-3 bg-accent font-semibold">يتوفر تحديث لأندرويد · تنزيل الإصدار 1.3.0</Link>}
           {children}</main>
 
           <footer className="hidden lg:flex items-center justify-center gap-2 border-t border-border py-4 text-xs text-muted-foreground">

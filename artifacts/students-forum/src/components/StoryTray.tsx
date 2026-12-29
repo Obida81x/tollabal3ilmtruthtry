@@ -1,3 +1,4 @@
+import {SharedText} from "./SocialTools";
 import { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
@@ -24,7 +25,7 @@ type Story = {
   imageUrl?: string;
   videoUrl?: string;
 };
-type Row = { user: { id: number; displayName: string }; stories: Story[] };
+type Row = { user: { avatarUrl?:string|null;id: number; displayName: string }; stories: Story[] };
 // بداية شريط القصص
 export function StoryTray() {
   const { user } = useAuth(),
@@ -127,7 +128,7 @@ export function StoryTray() {
                 onClick={() => jump(first.id)}
               >
                 <span className="story-ring">
-                  <InitialsAvatar name={u.displayName} size="lg" />
+                  <InitialsAvatar src={u.avatarUrl} name={u.displayName} size="lg" />
                 </span>
                 <span className="truncate block max-w-full">
                   {u.displayName}
@@ -210,7 +211,7 @@ export function StoryTray() {
                 ))}
             </div>
             <div className="flex gap-3 items-center">
-              <InitialsAvatar name={s.user.displayName} size="md" />
+              <InitialsAvatar src={s.user.avatarUrl} name={s.user.displayName} size="md" />
               <DialogTitle className="text-base flex-1 truncate">
                 {s.user.displayName}
               </DialogTitle>
@@ -222,7 +223,7 @@ export function StoryTray() {
                   {paused ? <Play /> : <Pause />}
                 </button>
               )}
-              <Share path={"/home?story=" + id} />
+              <Share onOpen={()=>{stop(true);media.current?.pause()}} path={"/home?story=" + id} />
             </div>
             <div
               key={id}
@@ -264,7 +265,7 @@ export function StoryTray() {
                   className="text-center leading-loose text-xl whitespace-pre-wrap [overflow-wrap:anywhere]"
                   dir="auto"
                 >
-                  {s.content}
+                  <SharedText text={s.content}/>
                 </p>
               </div>
             </div>

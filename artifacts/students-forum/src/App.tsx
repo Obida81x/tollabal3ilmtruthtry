@@ -59,6 +59,7 @@ function Routes() {
       <Route path="/library/:id" component={BookDetailPage} />
       <Route path="/tests" component={TestsPage} />
       <Route path="/tests/:id" component={TestDetailPage} />
+      <Route path="/search" component={MembersPage} />
       <Route path="/members" component={MembersPage} />
       <Route path="/profile/:id" component={ProfilePage} />
       <Route path="/admin" component={AdminPage} />

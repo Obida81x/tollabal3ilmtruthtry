@@ -1,3 +1,5 @@
+import {ProfilePosts} from "@/components/ProfilePosts";
+import {uploadMedia} from "@/lib/upload";
 import {Block,Report,Verified} from "../components/Hub";
 import {GoogleOptions} from "@/components/GoogleOptions";
 import {GenderRequest} from "./download";
@@ -345,9 +347,30 @@ export default function ProfilePage() {
   const id = params?.id ? Number(params.id) : 0;
   const queryClient = useQueryClient();
   const { data: user, isLoading } = useGetUser(id, {
-    query: { enabled: !!id, queryKey: getGetUserQueryKey(id) },
+    query: { enabled: !!id && !!me, retry: false, queryKey: [...getGetUserQueryKey(id), me?.id, me?.gender, me?.isAdmin, me?.isMainAdmin] },
   });
   const updateProfile = useUpdateMyProfile();
+  const [uploading,waitPhoto]=useState(false)
+  // نقص الصورة إلى مربع ونرسل نسخة مصغرة دون بيانات الكاميرا.
+  async function photo(file:File){
+   if(file.size>12*1024*1024||!/^image\/(jpeg|png|webp)$/.test(file.type)){setError("اختر صورة JPG أو PNG أو WebP حتى ١٢ ميغابايت");return}
+   waitPhoto(true);setError(null)
+   const local=URL.createObjectURL(file)
+   try{
+    const img=new Image();img.src=local;await img.decode()
+    const size=Math.min(img.naturalWidth,img.naturalHeight),canvas=document.createElement("canvas")
+    canvas.width=canvas.height=Math.min(size,768)
+    const ctx=canvas.getContext("2d")!
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,canvas.width,canvas.height)
+    const blob=await new Promise<Blob|null>(r=>canvas.toBlob(r,"image/jpeg",.88))
+    if(!blob)throw Error()
+    const result=await uploadMedia(new File([blob],"profile.jpg",{type:"image/jpeg"}))
+    if(result.kind!=="image")throw Error()
+    setForm(f=>({...f,avatarUrl:result.url}))
+   }catch{setError("تعذّر رفع الصورة. جرّب صورة أخرى أو أعد المحاولة.")}
+   finally{URL.revokeObjectURL(local);waitPhoto(false)}
+  }
 
   // بداية الخروج الشامل: لا نمسح الجلسة المحلية قبل تأكيد الخادم.
   const [ending, setEnding] = useState(false);
@@ -388,13 +411,14 @@ export default function ProfilePage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
+    if(uploading)return;
     updateProfile.mutate(
-      { data: { displayName: form.displayName.trim(), country: form.country.trim() || null, bio: form.bio.trim() || null, avatarUrl: form.avatarUrl.trim() || null } },
+      { data: { displayName: form.displayName.trim(), country: form.country.trim() || null, bio: form.bio.trim() || null, ...(form.avatarUrl!==user?.avatarUrl?{avatarUrl: form.avatarUrl.trim() || null}:{}) } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetUserQueryKey(id) });
           queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
-          refresh(); setOpen(false);
+          queryClient.invalidateQueries();refresh(); setOpen(false);
         },
         onError: (err) => setError(err instanceof Error ? err.message : t("profile.saveFailed")),
       },
@@ -404,18 +428,19 @@ export default function ProfilePage() {
   return (
     <AppLayout>
       <div className="px-6 lg:px-10 py-8 max-w-3xl mx-auto">
-        <Link href="/members" data-testid="link-back-members">
+        <Link href={(me?.isAdmin || me?.isMainAdmin)?"/members":"/search"} data-testid="link-back-members">
           <Button variant="ghost" size="sm" className="gap-1 mb-4">
-            <BackIcon className="h-4 w-4" /> {t("members.allMembers")}
+            <BackIcon className="h-4 w-4" /> {t((me?.isAdmin || me?.isMainAdmin)?"members.allMembers":"nav.search")}
           </Button>
         </Link>
+        {me && !isLoading && !user && <p role="status">{lang==="ar"?"الملف غير متاح":"Profile unavailable"}</p>}
         {isLoading && <Skeleton className="h-64 w-full" />}
         {user && (
           <>
             <Card className="border-card-border">
               <CardContent className="p-8">
                 <div className="flex flex-col items-center text-center">
-                  <InitialsAvatar name={user.displayName} size="xl" />
+                  <InitialsAvatar src={user.avatarUrl} name={user.displayName} size="xl" />
                   <h1 className="text-3xl text-foreground mt-4" style={{ fontFamily: "var(--app-font-serif)" }} data-testid="text-profile-name">
                     {user.displayName}
                   </h1>
@@ -458,6 +483,7 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
 
+            {isOwn&&<ProfilePosts id={id}/>}
             {/* Security Settings — only shown to profile owner */}
             {isOwn && (
               <Card className="border-card-border mt-4">
@@ -494,8 +520,8 @@ export default function ProfilePage() {
         )}
 
         {/* Edit Profile Dialog */}
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="max-w-md">
+        <Dialog open={open} onOpenChange={v=>{if(!uploading)setOpen(v)}}>
+          <DialogContent className="max-w-md max-h-[90dvh] overflow-auto">
             <DialogHeader>
               <DialogTitle>{t("profile.editTitle")}</DialogTitle>
             </DialogHeader>
@@ -514,12 +540,17 @@ export default function ProfilePage() {
               </div>
               <div>
                 <Label htmlFor="edit-avatar">{t("profile.fieldAvatar")}</Label>
-                <Input id="edit-avatar" type="url" value={form.avatarUrl} onChange={e => setForm({ ...form, avatarUrl: e.target.value })} placeholder="https://" data-testid="input-edit-avatar" />
+                <div className="flex items-center gap-3 py-2">
+                <InitialsAvatar name={form.displayName} src={form.avatarUrl} size="xl"/>
+                <label className="text-primary cursor-pointer underline" htmlFor="edit-avatar">{uploading?"جارٍ الرفع…":"اختيار صورة"}</label>
+                <input id="edit-avatar" type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void photo(file)}} data-testid="input-edit-avatar"/>
+                {form.avatarUrl&&<button className="text-destructive" type="button" disabled={uploading} onClick={()=>setForm({...form,avatarUrl:""})}>إزالة</button>}
+                </div>
               </div>
               {error && <div className="text-sm text-destructive" data-testid="text-edit-profile-error">{error}</div>}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-edit-profile-cancel">{t("common.cancel")}</Button>
-                <Button type="submit" disabled={updateProfile.isPending} data-testid="button-edit-profile-save">
+                <Button type="button" variant="outline" disabled={uploading} onClick={() => setOpen(false)} data-testid="button-edit-profile-cancel">{t("common.cancel")}</Button>
+                <Button type="submit" disabled={uploading||updateProfile.isPending} data-testid="button-edit-profile-save">
                   {updateProfile.isPending ? t("profile.saving") : t("profile.save")}
                 </Button>
               </DialogFooter>

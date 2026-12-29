@@ -1,7 +1,8 @@
+import {useState} from "react";
 import { initials, cn } from "@/lib/utils";
 
 type Props = {
-  name: string;
+  src?:string|null;name: string;
   className?: string;
   size?: "sm" | "md" | "lg" | "xl";
   testId?: string;
@@ -14,7 +15,9 @@ const sizeMap = {
   xl: "h-16 w-16 text-lg",
 };
 
-export function InitialsAvatar({ name, className, size = "md", testId }: Props) {
+export function InitialsAvatar({ src,name, className, size = "md", testId }: Props) {
+  const [failed,fail]=useState("")
+  if(src&&src!==failed&&/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\//.test(src))return <img referrerPolicy="no-referrer" loading="lazy" alt={name} src={src} data-testid={testId} onError={()=>fail(src)} className={cn("rounded-full object-cover shrink-0 ring-1 ring-border/50",sizeMap[size],className)}/>
   return (
     <div
       data-testid={testId}

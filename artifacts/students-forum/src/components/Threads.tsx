@@ -1,3 +1,4 @@
+import {SharedText} from "./SocialTools";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
@@ -8,7 +9,7 @@ import { useTranslation } from "@/lib/i18n";
 import { Block, Report, HubLink } from "./Hub";
 import { Attach, Media, type FileInfo } from "./SocialTools";
 import { InitialsAvatar } from "./InitialsAvatar";
-type Person = { id: number; displayName: string; username: string };
+type Person = { avatarUrl?:string|null;id: number; displayName: string; username: string };
 type Group = {
   id: number;
   name: string;
@@ -78,13 +79,13 @@ export function Mailbox({
     }
   }
   const people = (tab === 2 ? [] : (inbox.data ?? [])).map((p) => ({
-    name: p.displayName,
+    name: p.displayName,photo:p.avatarUrl,
     info: "@" + p.username,
     url: "/messages/" + p.id,
     g: undefined,
   }));
   const rooms = (tab === 1 ? [] : groups).map((g) => ({
-    name: title(g, ar),
+    name: title(g, ar),photo:null,
     info:
       (ar ? "حلقة" : "Group") +
       (g.lastMessageAt
@@ -131,7 +132,7 @@ export function Mailbox({
         <p role="alert">{error || "تعذّر تحديث بعض المحادثات"}</p>
       )}
       <section className="divide-y rounded-3xl border bg-card overflow-hidden">
-        {rows.map(({ url, g, name, info }) => (
+        {rows.map(({ url, g, name, info,photo }) => (
           <div key={url} className="flex items-center hover:bg-muted/50">
             <Link
               href={url}
@@ -142,7 +143,7 @@ export function Mailbox({
                   <Users />
                 </span>
               ) : (
-                <InitialsAvatar name={name} size="md" />
+                <InitialsAvatar src={photo} name={name} size="md" />
               )}
               <div className="min-w-0">
                 <h3 className="truncate font-semibold">{name}</h3>
@@ -265,7 +266,7 @@ function Thread({ group, id }: { group: boolean; id: number }) {
         <Link href="/messages" aria-label="الرسائل" className="tool-dot">
           <ArrowRight className="ltr:rotate-180" />
         </Link>
-        {peer && <InitialsAvatar name={peer.displayName} size="md" />}
+        {peer && <InitialsAvatar src={peer.avatarUrl} name={peer.displayName} size="md" />}
         {g && <Users />}
         <div className="flex-1 min-w-0">
           <h1 className="font-semibold truncate">
@@ -343,7 +344,7 @@ function Thread({ group, id }: { group: boolean; id: number }) {
                 m.audioUrl && <Media src={m.audioUrl} kind="audio" />
               )}
               <p dir="auto" className="whitespace-pre-wrap">
-                {m.content}
+                <SharedText text={m.content}/>
               </p>
               <time className="block opacity-80 text-[11px] text-end">
                 {new Date(m.createdAt).toLocaleString(ar ? "ar" : "en", {
