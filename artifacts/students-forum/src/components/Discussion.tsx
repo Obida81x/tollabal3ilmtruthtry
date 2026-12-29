@@ -38,7 +38,7 @@ export function Discussion({
     queryKey: ["discussion", user?.id, url],
     enabled: open && !!user,
     gcTime: 0,
-    retry: false,
+    retry: (count,error) => count<1 && ((error as {status?:number}).status??500)>=500,
     refetchInterval: direct && !before ? 6000 : false,
     queryFn: async ({ signal }) =>
       direct
@@ -50,6 +50,16 @@ export function Discussion({
             }),
           },
   });
+  const status = (q.error as {status?:number}|null)?.status;
+  const loadError = status===401
+    ? (ar?"انتهت الجلسة. سجّل الدخول مجددًا.":"Session expired. Sign in again.")
+    : status===403
+      ? (ar?"لا تملك صلاحية فتح هذا النقاش.":"Access denied.")
+      : !status
+        ? (ar?"تعذر الاتصال. تحقق من الإنترنت.":"Check your connection.")
+        : direct
+          ? (ar?"تعذّر تحميل الرسائل.":"Could not load messages.")
+          : (ar?"تعذّر تحميل التعليقات. حاول مجددًا.":"Could not load comments.");
   const latest = q.data?.messages.at(-1)?.id;
   useEffect(() => {
     if (direct && box.current && !before)
@@ -95,9 +105,7 @@ export function Discussion({
       {open &&
         (q.isError ? (
           <div role="alert">
-            {ar
-              ? "تعذّر فتح النقاش. قد لا تتوفر لك صلاحية الوصول."
-              : "Conversation unavailable."}{" "}
+            {loadError} {status && <bdi>({status})</bdi>}{" "}
             <Button variant="outline" onClick={() => q.refetch()}>
               {ar ? "إعادة المحاولة" : "Retry"}
             </Button>
