@@ -1,3 +1,4 @@
+import { checkPush } from "../lib/push";
 import { Router } from "express";
 import { pool, db, usersTable } from "@workspace/db";
 import { healthCheck } from "./health-check-snippet";
@@ -42,4 +43,7 @@ router.get(
 
 router.get("/healthz/launch",healthCheck(()=>pool.query("SELECT 1 FROM member_blocks,saved_posts,community_cases,member_preferences,site_counts LIMIT 0")));
 router.get("/healthz/social",healthCheck(()=>pool.query("SELECT s.audio_url,d.asset_id,c.asset_id FROM stories s,direct_messages d,chat_messages c,pinned_groups,story_views,room_assets LIMIT 0")));
+// التأكد من بنية الاشتراكات وصلاحية الإرسال دون إظهار أسماء الأجهزة أو رموزها.
+router.get("/healthz/devices", healthCheck(() => pool.query("SELECT p.session_id,p.device_token FROM mobile_push p JOIN user_tokens s ON s.id=p.session_id LIMIT 0")));
+router.get("/healthz/push", healthCheck(checkPush));
 export default router;

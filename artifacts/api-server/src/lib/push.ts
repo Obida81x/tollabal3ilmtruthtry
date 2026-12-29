@@ -161,3 +161,11 @@ export async function notifyDevices(
   }
 }
 // نهاية الإشعارات. لا يؤثر تعطل الخدمة على حفظ الرسائل.
+
+import { createPushCheck } from "./push-check";
+export const checkPush = createPushCheck(async () => {
+  const project = projectId();
+  if (!project || !auth) return null;
+  const access = await auth.getAccessToken();
+  return access ? { project, access } : null;
+});
