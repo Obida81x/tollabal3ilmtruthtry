@@ -1,3 +1,4 @@
+import {notifyDevices} from "../lib/push";
 import { Router, type IRouter } from "express";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import {
@@ -241,6 +242,7 @@ router.post(
       res.sendStatus(409);
       return;
     }
+    void notifyDevices(userId,{group:msg.groupId});
     const [author] = await db
       .select()
       .from(usersTable)

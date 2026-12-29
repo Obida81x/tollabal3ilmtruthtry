@@ -1,0 +1,55 @@
+name: Android compile check
+on:
+  push:
+    branches: [feature/android-150]
+    paths: ['mobile/android/**', '.github/workflows/android-check.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Compile without production keys
+        working-directory: mobile/android
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p src/debug/assets
+          echo '{"package":"org.tollabal3ilm.community","app":"1:123456789012:android:1234567890123456789012","sender":"123456789012","project":"test-offline-firebase","key":"A00000000000000000000000000000000000000"}' > src/debug/assets/tollab-firebase.json
+          gradle --no-daemon assembleDebug assembleRelease -PofflineCompileCheck
+          mkdir -p /tmp/tollab-build
+          cp build/outputs/apk/release/*-unsigned.apk /tmp/tollab-build/unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" /tmp/tollab-build/
+          cd /tmp/tollab-build
+          sha256sum unsigned.apk apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tollab-unsigned
+          path: /tmp/tollab-build
+          retention-days: 1
+          if-no-files-found: error
+      - name: Allow only this runner to use hardware acceleration
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          test -w /dev/kvm
+      - name: Android 35 startup and restart
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          emulator-boot-timeout: 180
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash mobile/android/smoke.sh
