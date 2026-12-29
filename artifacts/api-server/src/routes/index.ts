@@ -1,3 +1,4 @@
+import roomMedia from "./room-media";
 import launch from "./launch";
 import direct from "./direct";
 import googleRouter from "./google";
@@ -39,6 +40,7 @@ router.use(booksRouter);
 router.use(testsRouter);
 router.use(dashboardRouter);
 router.use(storageRouter);
+router.use(roomMedia);
 router.use(adminRouter);
 router.use(fatawaRouter);
 router.use(adminMuftisRouter);

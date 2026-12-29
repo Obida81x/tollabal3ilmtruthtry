@@ -466,7 +466,7 @@ export default function ProfilePage() {
                     <Key className="h-4 w-4 text-muted-foreground" />
                     {t("security.settings")}
                   </h2>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="grid sm:grid-cols-2 gap-2 [&_button]:w-full [&_button]:whitespace-normal [&_button]:h-auto [&_button]:min-h-11">
                     <GenderRequest gender={user.gender}/>
                     <GoogleOptions mode="link"/>
                     <Button variant="outline" size="sm" className="gap-2" onClick={() => setPwdOpen(true)} data-testid="button-change-password">
@@ -483,7 +483,7 @@ export default function ProfilePage() {
                   <p className="text-xs text-muted-foreground mt-3">
                     {me?.email && (
                       <span className="flex items-center gap-1">
-                        <UserCheck className="h-3 w-3" /> {me?.email}
+                        <UserCheck className="h-3 w-3" /> <bdi className="break-all">{me?.email}</bdi>
                       </span>
                     )}
                   </p>

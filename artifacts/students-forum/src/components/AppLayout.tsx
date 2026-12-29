@@ -38,14 +38,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const navItems = [
     { path: "/home", labelKey: "nav.dashboard", icon: Home, testId: "link-nav-home" },
-    { path: "/feed", labelKey: "nav.feed", icon: Newspaper, testId: "link-nav-feed" },
-    { path: "/halaqah", labelKey: "nav.halaqah", icon: MessagesSquare, testId: "link-nav-halaqah" },
     {path:"/messages",labelKey:"nav.messages",icon:Mail,testId:"link-messages"},
     { path: "/sessions", labelKey: "nav.sessions", icon: Video, testId: "link-nav-sessions" },
     { path: "/library", labelKey: "nav.library", icon: BookOpen, testId: "link-nav-library" },
     { path: "/tests", labelKey: "nav.tests", icon: GraduationCap, testId: "link-nav-tests" },
     { path: "/members", labelKey: "nav.members", icon: Users, testId: "link-nav-members" },
     { path: "/fatawa", labelKey: "nav.fatawa", icon: Scale, testId: "link-nav-fatawa" },
+    {path:"/about",labelKey:"nav.about",icon:Newspaper,testId:"link-about"},
     {path:"/download", labelKey:"nav.download", icon:Download,testId:"link-download"},
     ...(user?.isAdmin
       ? [{ path: "/admin", labelKey: "nav.admin", icon: Shield, testId: "link-nav-admin" }]
@@ -84,7 +83,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             {user&&<HubLink/>}
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = location === item.path || location.startsWith(item.path + "/");
+              const active = (location.startsWith("/halaqah")&&item.path==="/messages")||(location==="/feed"&&item.path==="/home")||location === item.path || location.startsWith(item.path + "/");
               return (
                 <Link
                   key={item.path}
@@ -174,7 +173,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border flex justify-around py-2">
             {pinnedNav.map((item) => {
               const Icon = item.icon;
-              const active = location === item.path || location.startsWith(item.path + "/");
+              const active = (location.startsWith("/halaqah")&&item.path==="/messages")||(location==="/feed"&&item.path==="/home")||location === item.path || location.startsWith(item.path + "/");
               return (
                 <Link
                   key={item.path}
@@ -236,7 +235,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <nav className="px-2 py-2 space-y-0.5">
                   {moreNav.map((item) => {
                     const Icon = item.icon;
-                    const active = location === item.path || location.startsWith(item.path + "/");
+                    const active = (location.startsWith("/halaqah")&&item.path==="/messages")||(location==="/feed"&&item.path==="/home")||location === item.path || location.startsWith(item.path + "/");
                     return (
                       <Link
                         key={item.path}
@@ -277,7 +276,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           )}
 
           <main className="flex-1 pb-20 lg:pb-0">
-          {Number(navigator.userAgent.match(/TollabMobile\/(\d+)/)?.[1])<3 && <Link href="/download" className="block text-center text-sm py-3 bg-accent font-semibold">يتوفر تحديث لأندرويد · تنزيل الإصدار 1.2.0</Link>}
+          {Number(navigator.userAgent.match(/TollabMobile\/(\d+)/)?.[1])<4 && <Link href="/download" className="block text-center text-sm py-3 bg-accent font-semibold">يتوفر تحديث لأندرويد · تنزيل الإصدار 1.3.0</Link>}
           {children}</main>
 
           <footer className="hidden lg:flex items-center justify-center gap-2 border-t border-border py-4 text-xs text-muted-foreground">

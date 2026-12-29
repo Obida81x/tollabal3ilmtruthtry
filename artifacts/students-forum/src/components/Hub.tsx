@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef,useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link, useRoute } from "wouter";
 import { customFetch } from "@workspace/api-client-react";
@@ -61,7 +61,21 @@ export function Gate({ children }: { children: ReactNode }) {
         </Link>
       </main>
     );
-  return <>{children}</>;
+  return <>{children}{user&&<Incoming key={user.id} path={path}/>}</>;
+}
+function Incoming({path}:{path:string}){
+ const {data}=useHub(true),last=useRef<string|undefined>(undefined),[href,set]=useState("")
+ useEffect(()=>{
+ if(!data)return
+ const recent=data.alerts.find(a=>a.kind==="group"||a.kind==="dm")
+ const previous=last.current
+ last.current=recent?.at??""
+ if(!recent||previous===undefined||recent.at<=previous||(data.seen&&recent.at<=data.seen))return
+ const to=(recent.kind==="dm"?"/messages/":"/halaqah/")+recent.target
+ if(to!==path)set(to)
+ },[data,path])
+ useEffect(()=>{if(!href)return;const timer=setTimeout(()=>set(""),4500);return()=>clearTimeout(timer)},[href])
+ return href&&href!==path?<Link role="status" onClick={()=>set("")} className="fixed top-16 z-50 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground shadow-lg px-5 py-3 rounded-full whitespace-nowrap" href={href}>{href.startsWith("/messages")?"رسالة خاصة جديدة":"رسالة جديدة في حلقة"} · فتح</Link>:null
 }
 function useHub(poll = false) {
   const { user } = useAuth();
@@ -70,7 +84,7 @@ function useHub(poll = false) {
     enabled: !!user,
     staleTime: 30000,
     gcTime: 0,
-    refetchInterval: poll ? 45000 : false,
+    refetchInterval: poll ? 16000 : false,
     retry: false,
     queryFn: ({ signal }) =>
       customFetch<Hub>("/api/hub", { signal, cache: "no-store" }),
@@ -130,7 +144,7 @@ function useAction() {
   };
 }
 export function HubLink() {
-  const { data } = useHub(true),
+  const { data } = useHub(),
     ar = useTranslation().lang === "ar";
   const n = data?.alerts?.filter((a) => !data.seen || a.at > data.seen).length;
   return (
@@ -336,7 +350,7 @@ export function HubPage() {
                   className="block border-t py-3 break-words"
                   key={i}
                   href={
-                    n.kind === "dm"
+                    n.kind==="group"?"/halaqah/"+n.target:n.kind === "dm"
                       ? "/messages/" + n.target
                       : n.kind === "meeting"
                         ? "/sessions/" + n.target
@@ -346,7 +360,7 @@ export function HubPage() {
                   {(!data.seen || n.at > data.seen) && (
                     <span className="text-primary font-bold">جديد · </span>
                   )}
-                  {n.kind === "dm"
+                  {n.kind==="group"?"رسائل في ":n.kind === "dm"
                     ? "رسالة من "
                     : n.kind === "meeting"
                       ? "مجلس قريب · "

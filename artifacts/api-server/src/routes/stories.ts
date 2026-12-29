@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { desc, eq, gte } from "drizzle-orm";
+import { sql,desc, eq, gte } from "drizzle-orm";
 import { db, storiesTable, usersTable } from "@workspace/db";
 import { CreateStoryBody } from "@workspace/api-zod";
 import { serializeUser } from "../lib/serializers";
@@ -33,7 +33,7 @@ router.get("/stories", async (_req, res): Promise<void> => {
         id: s.id,
         userId: s.userId,
         content: s.content,
-        imageUrl: s.imageUrl,
+        audioUrl:s.audioUrl,imageUrl: s.imageUrl,
         videoUrl: s.videoUrl,
         expiresAt: s.expiresAt,
         createdAt: s.createdAt,
@@ -43,6 +43,8 @@ router.get("/stories", async (_req, res): Promise<void> => {
 });
 
 router.post("/stories", requireUser, async (req, res): Promise<void> => {
+  const audio=req.body?.audioUrl??null
+  if(audio!==null&&(typeof audio!=="string"||!/^https:\/\/res\.cloudinary\.com\/[\w-]+\/video\/upload\//.test(audio)||audio.length>2048||req.body?.videoUrl||req.body?.imageUrl)){res.sendStatus(400);return}
   const parsed = CreateStoryBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request data." });
@@ -59,7 +61,7 @@ router.post("/stories", requireUser, async (req, res): Promise<void> => {
     .values({
       userId,
       content: parsed.data.content,
-      imageUrl: parsed.data.imageUrl ?? null,
+      audioUrl:audio,imageUrl: parsed.data.imageUrl ?? null,
       videoUrl: parsed.data.videoUrl ?? null,
       expiresAt,
     })
@@ -72,11 +74,24 @@ router.post("/stories", requireUser, async (req, res): Promise<void> => {
     id: row.id,
     userId: row.userId,
     content: row.content,
-    imageUrl: row.imageUrl,
+    audioUrl:row.audioUrl,imageUrl: row.imageUrl,
     videoUrl: row.videoUrl,
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
   });
 });
 
+// لا يظهر سجل المشاهدات إلا لصاحب القصة، ونستبعد مشاهدته الشخصية.
+router.route("/stories/:id/views").all(requireUser,async(req,res)=>{
+ const id=Number(req.params.id),me=req.userId!
+ if(!Number.isInteger(id)||id<1||id>2147483647){res.sendStatus(400);return}
+ if(req.method==="POST"){
+ await db.execute(sql`INSERT INTO story_views(story_id,viewer_id) SELECT id,${me} FROM stories WHERE id=${id} AND expires_at>now() AND user_id<>${me} ON CONFLICT DO NOTHING`)
+ res.sendStatus(204);return}
+ if(req.method!=="GET"){res.sendStatus(405);return}
+ const [owned]=(await db.execute(sql`SELECT id FROM stories WHERE id=${id} AND expires_at>now() AND user_id=${me}`)).rows
+ if(!owned){res.sendStatus(403);return}
+ const list=await db.execute(sql`SELECT u.id,u.display_name AS name,u.username FROM story_views v JOIN users u ON v.viewer_id=u.id WHERE story_id=${id} ORDER BY viewed_at DESC`)
+ res.json(list.rows)
+})
 export default router;

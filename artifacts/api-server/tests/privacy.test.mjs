@@ -37,6 +37,9 @@ nodemailer.createTransport = () => ({
 const bundle = await build({
   stdin: {
     contents: `
+    export {default as google} from './src/routes/google';
+    export {default as stories} from './src/routes/stories';
+    export {seal,unseal,allowedAsset} from './src/lib/room-assets';
     export {default as launch} from './src/routes/launch';
     export {default as direct} from './src/routes/direct';
     export {default as posts} from './src/routes/posts';
@@ -72,15 +75,21 @@ const bundle = await build({
   write: false,
   platform: "node",
   format: "cjs",
-  external: ["express", "pino", "nodemailer", "drizzle-orm", "zod"],
+  external: ["google-auth-library","express", "pino", "nodemailer", "drizzle-orm", "zod"],
 });
 globalThis.testDatabase = drizzle(pg);
 const fixture = {};
 // نستخدم منسّق السجل الحقيقي ونستبدل وجهة الكتابة بمصفوفة مؤقتة.
 const logs = [];
 const pino = require("pino");
+let googleIdentity={email:'enrollment-test@gmail.com',sub:'demo',email_verified:true};
+const fakeGoogle={OAuth2Client:class {
+ generateAuthUrl({state}){return "https://example.test/?state="+state}
+ async getToken(){return {tokens:{id_token:'mock'}}}
+ async verifyIdToken(){return {getPayload:()=>googleIdentity}}
+}}
 const testRequire = (name) =>
-  name === "pino"
+  name==="google-auth-library"?fakeGoogle:name === "pino"
     ? (options) => pino(options, { write: (line) => logs.push(line) })
     : require(name);
 new Function("module", "require", bundle.outputFiles[0].text)(
@@ -108,7 +117,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     if (req.headers.testuser) req.userId = Number(req.headers.testuser);
     next();
   });
-  app.use(fixture.exports.launch,fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
+  app.use(fixture.exports.launch,fixture.exports.google,fixture.exports.stories,fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -145,6 +154,9 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   const launchSQL=await readFile("../../lib/db/migrations/launch.sql","utf8");
   await pg.exec("CREATE TABLE meetings (id serial PRIMARY KEY, title text, kind text,scheduled_for timestamptz,created_at timestamptz DEFAULT now())");
   await pg.exec(launchSQL);
+  await pg.exec("CREATE TABLE stories(id serial primary key,user_id int,content text,image_url text,video_url text,created_at timestamptz default now(),expires_at timestamptz)");
+  const social=await readFile("../../lib/db/migrations/social.sql","utf8");
+  await pg.exec(social);
   const migration = await readFile(
     "../../lib/db/migrations/account-security.sql",
     "utf8",
@@ -772,5 +784,63 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.ok(jobs.every((r,i)=>r.status===200 && r.data.saved.length===(i%2?0:1)));
     console.log("Local batch ms",Date.now()-start);
   });
+  await t.test("قصة صوتية، مشاهدات فريدة، وخصوصية قائمة المشاهدين",async()=>{
+    const story=await http("/stories",{content:"صوت",audioUrl:"https://res.cloudinary.com/test/video/upload/a.m4a"},c);
+    assert.equal(story.status,201);
+    const url="/stories/"+story.data.id+"/views"
+    for(const who of [c,d,d])assert.equal((await http(url,{},who)).status,204)
+    assert.equal((await http(url,undefined,d)).status,403)
+    assert.equal((await http(url,undefined,c)).data.length,1)
+    await pg.exec(social)
+    assert.equal((await http(url,undefined,c)).data[0].id,44)
+    await pg.exec("UPDATE stories SET expires_at=now()-interval '1 minute'")
+    assert.equal((await http(url,undefined,c)).status,403)
+  })
+  await t.test("تثبيت خاص بالعضو وتنبيهات القروبات في القسم المسموح",async()=>{
+    await pg.exec("INSERT INTO chat_groups(id,gender,name) VALUES(22,'female','جلسة')")
+    assert.equal((await http('/chat/groups/1/pin',{pin:true},c)).status,403)
+    assert.equal((await http('/chat/groups/22/pin',{pin:true},c)).status,200)
+    assert.equal((await http('/chat/groups',undefined,c)).data[0].pinned,true)
+    assert.equal((await http('/chat/groups',undefined,d)).data[0].pinned,false)
+    assert.equal((await http('/chat/groups/22/messages',{content:"تجربة"},d)).status,201)
+    const alert=async(who)=>(await http("/hub",undefined,who)).data.alerts.some(n=>n.kind==="group"&&n.target===22)
+    assert.equal(await alert(c),true);assert.equal(await alert(d),false);assert.equal(await alert({testuser:"45"}),false)
+  })
+  await t.test("لا يُعاد استخدام المرفق ولا تُعرض وسائط الخاص بعد الحظر أو من حساب ثالث",async()=>{
+    const {seal,unseal,allowedAsset}=fixture.exports,bytes=Buffer.from('media'),sealed=seal(bytes)
+    assert.deepEqual(unseal(sealed.data,sealed.secret),bytes)
+    const ids=[randomUUID(),randomUUID()]
+    for(const id of ids)await pg.query("INSERT INTO room_assets VALUES($1,43,'url','secret','video/mp4')",[id])
+    const msg={content:'فيديو',assetId:ids[0]}
+    assert.equal((await http('/direct/43',msg,d)).status,403)
+    assert.equal((await http('/direct/44',msg,c)).status,201)
+    assert.equal((await http('/direct/44',msg,c)).status,403)
+    const last=(await http('/direct/43',undefined,d)).data.messages.at(-1)
+    assert.equal(last.mime,"video/mp4");assert.equal(last.secret,undefined)
+    assert.equal((await allowedAsset(ids[0],44)).mime,"video/mp4")
+    assert.equal(await allowedAsset(ids[0],2),undefined)
+    await http("/hub/block",{id:43,on:true},d)
+    assert.equal(await allowedAsset(ids[0],44),undefined)
+    assert.equal((await http('/chat/groups/22/messages',{...msg,assetId:ids[1]},c)).status,201)
+    assert.ok(await allowedAsset(ids[1],43));assert.equal(await allowedAsset(ids[1],45),undefined)
+    assert.equal((await http('/chat/groups/22/messages',undefined,c)).data.at(-1).mime,'video/mp4')
+  })
+  await t.test("Google يوجّه الجديد للتسجيل ويربط الحساب بعد إكمال البيانات فقط",async()=>{
+    Object.assign(process.env,{GOOGLE_LOGIN_ID:'fake',GOOGLE_LOGIN_SECRET:'fake',GOOGLE_LOGIN_CALLBACK:'https://example.test/callback'})
+    const start=async()=>{
+      const auth=await http('/google/start',{link:false})
+      const state=new URL(auth.data.url).searchParams.get('state')
+      const res=await fetch('http://127.0.0.1:'+server.address().port+'/google/callback?code=x&state='+state,{redirect:'manual',headers:{cookie:auth.cookie}})
+      return {cookie:auth.cookie,location:res.headers.get('location')}
+    }
+    const fresh=await start();assert.equal(fresh.location,"/register?google=complete")
+    const signup={...account,email:googleIdentity.email,username:"fresh_google",linkGoogle:true}
+    assert.equal((await http("/auth/register",signup)).status,410)
+    assert.equal((await http("/auth/register",{...signup,email:"other@gmail.com"},{cookie:fresh.cookie})).status,410)
+    assert.equal((await http("/auth/register",signup,{cookie:fresh.cookie})).status,201)
+    assert.equal((await start()).location,"/home")
+    googleIdentity.sub="different"
+    assert.equal((await start()).location,"/login?google=unlinked")
+  })
   // نهاية اختبارات الجلسات
 });

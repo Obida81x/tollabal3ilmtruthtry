@@ -1,3 +1,4 @@
+import {GoogleOptions} from "@/components/GoogleOptions";
 import { replaceLocalToken } from "@/lib/auth";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -48,6 +49,12 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
 
   // بداية إرسال الرمز. تغيير البريد يبطل التحدي المعروض.
+  const googlePending=new URLSearchParams(window.location.search).get("google")==="complete"
+  const [googleEmail,linked]=useState("")
+  const gmail=googleEmail.endsWith("@gmail.com")
+  useEffect(()=>{if(!googlePending)return
+    fetch("/api/google/signup",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{linked(d.email);setForm(old=>({...old,email:d.email}))}).catch(()=>setError("انتهت مهلة Google. أعد المحاولة من صفحة الدخول."))
+  },[googlePending])
   const [challenge,setChallenge]=useState("");
   const [code,setCode]=useState("");
   const [sending,setSending]=useState(false);
@@ -107,12 +114,12 @@ export default function RegisterPage() {
       setError(t("register.selectGender"));
       return;
     }
-    if(sending || register.isPending) return;
-    if(!challenge){void sendCode();return}
+    if((googlePending&&!googleEmail)||sending || register.isPending) return;
+    if(!gmail&&!challenge){void sendCode();return}
     register.mutate(
       {
         data: {
-          ...{challenge,code}, username: form.username.trim(),
+          ...{challenge,code,linkGoogle:!!googleEmail}, username: form.username.trim(),
           displayName: form.displayName.trim(),
           email: form.email.trim(),
           password: form.password,
@@ -164,6 +171,7 @@ export default function RegisterPage() {
               </h2>
               <ArabesqueDivider className="mt-4" />
             </div>
+            {googlePending?<p className="mb-4 rounded-xl bg-primary/10 p-4 text-sm leading-7" role="status">أهلًا بك! لا يوجد حساب لهذا البريد بعد. أكمل بياناتك واختر القسم وكلمة مرور للمنصة خلال عشر دقائق لربط حساب Google تلقائيًا.{gmail?" تم تأكيد بريدك من Google.":""}</p>:<GoogleOptions mode="login"/>}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
@@ -197,7 +205,7 @@ export default function RegisterPage() {
               <div>
                 <Label htmlFor="email">{t("register.email")}</Label>
                 <Input
-                  id="email"
+                  id="email" readOnly={!!googleEmail}
                   type="email"
                   value={form.email}
                   disabled={sending} onChange={(e) => {setChallenge("");setCode("");setDeliveryError("");setRemaining(0);setForm({ ...form, email: e.target.value })}}
@@ -212,7 +220,7 @@ export default function RegisterPage() {
                 </p>
               </div>
               <div>
-                <div ref={feedback} className="grid gap-2 mb-4 min-w-0">
+                <div hidden={gmail} ref={feedback} className="grid gap-2 mb-4 min-w-0">
                   <Button type="button" variant="outline" disabled={sending || register.isPending || !form.email.trim() || remaining > 0} onClick={sendCode}>
                     {sending ? (ar ? "جارٍ الإرسال…" : "Sending…")
                       : remaining ? (ar ? `إعادة الإرسال بعد ${remaining} ث` : `Retry in ${remaining}s`)
@@ -297,7 +305,7 @@ export default function RegisterPage() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={register.isPending || sending || (!challenge && remaining > 0)}
+                disabled={(googlePending&&!googleEmail)||register.isPending || sending || (!gmail&&!challenge && remaining > 0)}
                 data-testid="button-register-submit"
               >
                 {register.isPending

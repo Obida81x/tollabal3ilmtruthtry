@@ -56,12 +56,12 @@ function MeetingList({ items, isLoading }: { items?: Meeting[]; isLoading: boole
     );
   }
   return (
-    <div className="grid md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 [overflow-wrap:anywhere] gap-4">
       {items.map((m) => (
-        <Link key={m.id} href={`/sessions/${m.id}`} data-testid={`link-session-${m.id}`} className="block group">
+        <Link key={m.id} href={`/sessions/${m.id}`} data-testid={`link-session-${m.id}`} className="block min-w-0 group">
             <Card className="border-card-border hover:border-primary transition-colors h-full">
               <CardContent className="p-5">
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex flex-wrap items-center gap-2 mb-3">
                   <Badge
                     variant={m.kind === "live" ? "default" : "secondary"}
                     className="gap-1"
@@ -297,7 +297,7 @@ function CreateLiveBroadcastDialog() {
 
 export default function SessionsPage() {
   useRequireAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   useSEO({
     titleAr: "المجالس العلمية | مجتمع طلاب العلم الشرعي",
     titleEn: "Scholarly Sessions | Tollabal3ilm Community",
@@ -324,12 +324,12 @@ export default function SessionsPage() {
       />
       <div className="px-6 lg:px-10 py-8 max-w-5xl mx-auto">
         {user && (
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex [&>button]:w-full sm:[&>button]:w-auto">
             <CreateLiveBroadcastDialog />
           </div>
         )}
-        <Tabs defaultValue="live">
-          <TabsList data-testid="tabs-sessions">
+        <Tabs dir={lang==="ar"?"rtl":"ltr"} defaultValue="live">
+          <TabsList className="flex w-full [&>button]:flex-1 [&>button]:px-1" data-testid="tabs-sessions">
             <TabsTrigger value="live" data-testid="tab-live">{t("sessions.tabLive")}</TabsTrigger>
             <TabsTrigger value="recorded" data-testid="tab-recorded">{t("sessions.tabRecorded")}</TabsTrigger>
           </TabsList>

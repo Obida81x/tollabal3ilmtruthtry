@@ -12,7 +12,7 @@ const receive = multer({
   limits: { fileSize: maxBytes, files: 1, fields: 0, parts: 2 },
 }).single("file");
 let activeUploads = 0;
-const handleUpload: RequestHandler = (req, res, next) => {
+export const handleUpload: RequestHandler = (req, res, next) => {
   if (activeUploads >= 2) {
     res
       .set("Retry-After", "10")

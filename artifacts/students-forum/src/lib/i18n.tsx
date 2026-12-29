@@ -59,7 +59,7 @@ const en: Dict = {
   "time.daysAgo": "{n}d ago",
 
   // Navigation
-  "nav.dashboard": "Dashboard",
+  "nav.dashboard":"Home","nav.about":"About us",
   "nav.feed": "Feed",
   "nav.halaqah": "Halaqah",
   "nav.messages":"Messages",
@@ -578,7 +578,7 @@ const ar: Dict = {
   "time.daysAgo": "منذ {n} ي",
 
   // Navigation
-  "nav.dashboard": "اللوحة الرئيسية",
+  "nav.dashboard":"الرئيسية","nav.about":"من نحن",
   "nav.feed": "الفوائد",
   "nav.halaqah": "الحلقات",
   "nav.messages":"الرسائل",

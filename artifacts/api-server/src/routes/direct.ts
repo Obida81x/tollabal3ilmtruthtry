@@ -6,6 +6,7 @@ import { allow, tooMany } from "../lib/limits";
 import { z } from "zod";
 
 // لا نأخذ هوية المرسل أو القسم من المتصفح، ولا توجد صلاحية استثنائية للإدارة.
+import {assetKey,claim} from "../lib/room-assets"
 const router = Router();
 router.use("/direct", requireUser, (_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
@@ -18,7 +19,7 @@ router.get("/direct", async (req, res) => {
  SELECT recipient_id AS peer,max(id) AS latest FROM direct_messages WHERE sender_id=${me} AND section=(SELECT gender FROM users WHERE id=${me}) GROUP BY recipient_id
  UNION ALL
  SELECT sender_id AS peer,max(id) AS latest FROM direct_messages WHERE recipient_id=${me} AND section=(SELECT gender FROM users WHERE id=${me}) GROUP BY sender_id)
- SELECT u.id,u.display_name AS "displayName",u.username FROM users u
+ SELECT u.id,u.display_name AS "displayName",u.username,max(recent.latest) AS latest FROM users u
  JOIN users self ON self.id=${me} AND self.is_active AND self.gender=u.gender
  JOIN recent ON recent.peer=u.id WHERE NOT EXISTS (SELECT 1 FROM member_blocks WHERE (owner_id=self.id AND peer_id=u.id) OR (peer_id=self.id AND owner_id=u.id)) AND u.is_active AND u.gender IN ('male','female')
  GROUP BY u.id ORDER BY max(recent.latest) DESC`);
@@ -40,7 +41,9 @@ async function thread(
     res.sendStatus(400);
     return;
   }
-  const writing = req.method === "POST";
+  const attachment=assetKey.safeParse(req.body?.assetId)
+ if(!attachment.success){res.sendStatus(400);return}
+ const writing = req.method === "POST";
   const body = z.string().trim().min(1).max(1000).safeParse(req.body?.content);
   if (writing && !body.success) {
     res.sendStatus(400);
@@ -63,13 +66,14 @@ async function thread(
     if((await tx.execute(sql`SELECT 1 FROM member_blocks WHERE (owner_id=${me} AND peer_id=${peer}) OR (peer_id=${me} AND owner_id=${peer})`)).rows.length)return null;
     const section = String(pair.rows[0]!.gender);
     if (writing) {
+      if(attachment.data&&!await claim(tx,attachment.data,me))return null;
       await tx.execute(
-        sql`INSERT INTO direct_messages(sender_id,recipient_id,section,content) VALUES (${me},${peer},${section},${body.data!})`,
+        sql`INSERT INTO direct_messages(sender_id,recipient_id,section,content,asset_id) VALUES (${me},${peer},${section},${body.data!},${attachment.data??null})`,
       );
       return { ok: true };
     }
     const messages =
-      await tx.execute(sql`SELECT id,content,sender_id AS "userId",created_at AS "createdAt" FROM direct_messages WHERE section=${section}
+      await tx.execute(sql`SELECT id,content,asset_id AS "assetId",(SELECT mime FROM room_assets WHERE id=asset_id) AS mime,sender_id AS "userId",created_at AS "createdAt" FROM direct_messages WHERE section=${section}
    AND ((sender_id=${me} AND recipient_id=${peer}) OR (sender_id=${peer} AND recipient_id=${me}))
    AND id<${before}::bigint ORDER BY id DESC LIMIT 51`);
     return {

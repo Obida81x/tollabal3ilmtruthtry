@@ -1,218 +1,317 @@
-import { useState } from "react";
-import { Plus, X } from "lucide-react";
-import { InitialsAvatar } from "@/components/InitialsAvatar";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { MediaUploadButton } from "@/components/MediaUploadButton";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  useListStories,
-  useCreateStory,
-  getListStoriesQueryKey,
-} from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
-import type { UploadResult } from "@/lib/upload";
-
-type StoryUser = {
-  id: number;
-  displayName: string;
-};
-
-type StoryItem = {
+import { InitialsAvatar } from "./InitialsAvatar";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import { Attach, Share, type FileInfo } from "./SocialTools";
+import {
+  Plus,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+} from "lucide-react";
+import { Button } from "./ui/button";
+type Story = {
   id: number;
   content: string;
-  imageUrl?: string | null;
-  videoUrl?: string | null;
-  createdAt: string | Date;
+  createdAt: string;
+  expiresAt: string;
+  audioUrl?: string;
+  imageUrl?: string;
+  videoUrl?: string;
 };
-
+type Row = { user: { id: number; displayName: string }; stories: Story[] };
+// بداية شريط القصص
 export function StoryTray() {
-  const { user } = useAuth();
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const { data: groups, isLoading } = useListStories({
-    query: { queryKey: getListStoriesQueryKey() },
+  const { user } = useAuth(),
+    ar = useTranslation().lang === "ar";
+  const q = useQuery({
+    queryKey: ["stories", user?.id],
+    queryFn: () => customFetch<Row[]>("/api/stories"),
+    refetchInterval: 60000,
   });
-  const create = useCreateStory();
-
-  const [open, setOpen] = useState(false);
-  const [content, setContent] = useState("");
-  const [media, setMedia] = useState<UploadResult | null>(null);
-  const [viewing, setViewing] = useState<{
-    user: StoryUser;
-    stories: StoryItem[];
-  } | null>(null);
-
-  const handleSubmit = () => {
-    if (!content.trim()) return;
-    create.mutate(
-      {
-        data: {
-          content: content.trim(),
-          imageUrl: media?.kind === "image" ? media.url : null,
-          videoUrl: media?.kind === "video" ? media.url : null,
-        },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListStoriesQueryKey() });
-          setContent("");
-          setMedia(null);
-          setOpen(false);
-        },
-      },
-    );
-  };
-
+  const [id, open] = useState<number>(),
+    [adding, add] = useState(false),
+    [text, set] = useState(""),
+    [file, attach] = useState<FileInfo | null>(null),
+    [busy, wait] = useState(false),
+    [pending, save] = useState(false),
+    [err, note] = useState("");
+  const list = (q.data ?? []).flatMap((r) =>
+    [...r.stories]
+      .reverse()
+      .filter((s) => Date.parse(s.expiresAt) > Date.now())
+      .map((s) => ({ ...s, user: r.user })),
+  );
+  const i = list.findIndex((s) => s.id === id),
+    s = list[i],
+    mine = !!s && user?.id === s.user.id;
+  const [paused, stop] = useState(false),
+    [show, view] = useState(false);
+  const media = useRef<HTMLMediaElement | null>(null);
+  function jump(next?: number) {
+    open(next);
+    stop(false);
+    view(false);
+  }
+  useEffect(() => {
+    const target = Number(new URLSearchParams(location.search).get("story"));
+    if (target) jump(target);
+  }, []);
+  useEffect(() => {
+    if (s && user && !mine)
+      void customFetch("/api/stories/" + s.id + "/views", {
+        method: "POST",
+      }).catch(() => {});
+  }, [s?.id, user?.id]);
+  const people = useQuery({
+    queryKey: ["views", id, user?.id],
+    enabled: mine && show,
+    queryFn: () =>
+      customFetch<{ id: number; name: string; username: string }[]>(
+        "/api/stories/" + id + "/views",
+      ),
+  });
+  function advance() {
+    jump(list[i + 1]?.id);
+  }
+  async function publish() {
+    save(true);
+    note("");
+    try {
+      await customFetch("/api/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content:
+            text.trim() ||
+            (file?.kind === "audio"
+              ? "قصة صوتية"
+              : file?.kind === "image"
+                ? "صورة"
+                : "فيديو"),
+          ...(file ? { [file.kind + "Url"]: file.url } : {}),
+        }),
+      });
+      add(false);
+      set("");
+      attach(null);
+      void q.refetch();
+    } catch {
+      note("تعذّر نشر القصة، حاول مجددًا");
+    } finally {
+      save(false);
+    }
+  }
   return (
     <>
-      <div className="flex gap-3 overflow-x-auto pb-2" data-testid="tray-stories">
-        {user && (
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            data-testid="button-create-story"
-            className="flex flex-col items-center gap-2 min-w-[64px] group"
-          >
-            <div className="relative h-16 w-16 rounded-full bg-muted border-2 border-dashed border-secondary flex items-center justify-center group-hover:border-primary transition-colors">
-              <Plus className="h-6 w-6 text-secondary group-hover:text-primary" />
-            </div>
-            <span className="text-xs text-muted-foreground">{t("stories.your")}</span>
-          </button>
-        )}
-        {isLoading && (
-          <div className="text-xs text-muted-foreground py-4">{t("stories.loading")}</div>
-        )}
-        {groups?.map((g) => (
-          <button
-            type="button"
-            key={g.user.id}
-            onClick={() => setViewing(g as { user: StoryUser; stories: StoryItem[] })}
-            data-testid={`button-story-${g.user.id}`}
-            className="flex flex-col items-center gap-2 min-w-[64px] group"
-          >
-            <div className="p-0.5 rounded-full bg-gradient-to-br from-primary to-secondary">
-              <div className="bg-background p-0.5 rounded-full">
-                <InitialsAvatar name={g.user.displayName} size="lg" />
-              </div>
-            </div>
-            <span className="text-xs text-foreground truncate max-w-[64px]">
-              {g.user.displayName.split(" ")[0]}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("stories.share")}</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            {t("stories.dialogHelp")}
-          </p>
-          <Textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder={t("stories.placeholder")}
-            rows={4}
+      <section className="flex gap-3 overflow-x-auto py-2">
+        <button className="story-item" onClick={() => add(true)}>
+          <span className="story-ring new-ring">
+            <Plus />
+          </span>
+          {ar ? "أضف قصة" : "New story"}
+        </button>
+        {q.data?.map(({ user: u }) => {
+          const first = list.find((x) => x.user.id === u.id);
+          return (
+            first && (
+              <button
+                key={u.id}
+                className="story-item"
+                data-testid={"button-story-" + u.id}
+                onClick={() => jump(first.id)}
+              >
+                <span className="story-ring">
+                  <InitialsAvatar name={u.displayName} size="lg" />
+                </span>
+                <span className="truncate block max-w-full">
+                  {u.displayName}
+                </span>
+              </button>
+            )
+          );
+        })}
+        {q.isError && <button onClick={() => q.refetch()}>تحديث القصص</button>}
+      </section>
+      {id && !s && q.isSuccess ? (
+        <button onClick={() => jump()}>القصة منتهية أو غير متاحة ×</button>
+      ) : null}
+      <Dialog
+        open={adding}
+        onOpenChange={(v) => {
+          if (!pending) {
+            add(v);
+            attach(null);
+            wait(false);
+            note("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
+          <DialogTitle>
+            {ar ? "قصتك لمدة ٢٤ ساعة" : "Your story for 24 hours"}
+          </DialogTitle>
+          <textarea
+            className="rounded-xl bg-muted p-4 w-full"
             maxLength={500}
-            data-testid="input-story-content"
+            rows={4}
+            value={text}
+            disabled={pending}
+            onChange={(e) => set(e.target.value)}
+            placeholder={ar ? "ماذا تودّ أن تشارك؟" : "Share a story"}
           />
-          <MediaUploadButton
-            value={media}
-            onChange={setMedia}
-            testIdPrefix="story-media"
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setOpen(false)}
-              data-testid="button-story-cancel"
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              onClick={handleSubmit}
-              disabled={!content.trim() || create.isPending}
-              data-testid="button-story-submit"
-            >
-              {create.isPending ? t("common.posting") : t("stories.postStory")}
-            </Button>
-          </DialogFooter>
+          <Attach onBusy={wait} onChange={attach} disabled={pending} />
+          {err && <p role="alert">{err}</p>}
+          <Button
+            disabled={busy || pending || (!text.trim() && !file)}
+            onClick={publish}
+          >
+            {pending ? "…" : ar ? "نشر القصة" : "Publish"}
+          </Button>
         </DialogContent>
       </Dialog>
-
-      <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
-        <DialogContent className="bg-gradient-to-br from-primary/95 to-secondary/95 text-primary-foreground border-none">
-          <button
-            type="button"
-            onClick={() => setViewing(null)}
-            className="absolute top-3 right-3 text-primary-foreground"
-            data-testid="button-close-story"
-          >
-            <X className="h-5 w-5" />
-          </button>
-          {viewing && (
-            <div className="py-6 space-y-6">
-              <div className="flex items-center gap-3">
-                <InitialsAvatar name={viewing.user.displayName} size="md" />
-                <div>
-                  <div className="font-medium">{viewing.user.displayName}</div>
-                  <div className="text-xs opacity-80">
-                    {viewing.stories.length}{" "}
-                    {viewing.stories.length === 1
-                      ? t("stories.singular")
-                      : t("stories.plural")}
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-4">
-                {viewing.stories.map((s) => (
+      <Dialog
+        open={!!s}
+        onOpenChange={(v) => {
+          if (!v) jump();
+        }}
+      >
+        {s && (
+          <DialogContent className="story-stage" dir="rtl">
+            <div className="flex gap-1 pe-9">
+              {list
+                .filter((x) => x.user.id === s.user.id)
+                .map((x) => (
                   <div
-                    key={s.id}
-                    data-testid={`story-card-${s.id}`}
-                    className="rounded-md bg-primary-foreground/10 p-4 space-y-3"
+                    key={x.id}
+                    className="flex-1 bg-white/30 h-1 rounded-full"
                   >
                     <div
-                      className="text-base"
-                      style={{ fontFamily: "var(--app-font-serif)" }}
-                      data-testid={`text-story-content-${s.id}`}
-                    >
-                      {s.content}
-                    </div>
-                    {s.imageUrl && (
-                      <img
-                        src={s.imageUrl}
-                        alt=""
-                        className="rounded-md max-h-80 w-full object-contain bg-black/20"
-                        data-testid={`img-story-${s.id}`}
-                      />
-                    )}
-                    {s.videoUrl && (
-                      <video
-                        src={s.videoUrl}
-                        controls
-                        playsInline
-                        className="rounded-md max-h-80 w-full bg-black"
-                        data-testid={`video-story-${s.id}`}
-                      />
-                    )}
+                      className="bg-white h-full"
+                      style={{
+                        width: list.indexOf(x) <= i ? "100%" : "0%",
+                        animation:
+                          x === s && !s.videoUrl && !s.audioUrl
+                            ? "storyFill 10s linear forwards"
+                            : undefined,
+                        animationPlayState:
+                          paused || show ? "paused" : "running",
+                      }}
+                      onAnimationEnd={() => {
+                        if (x === s) advance();
+                      }}
+                    />
                   </div>
                 ))}
+            </div>
+            <div className="flex gap-3 items-center">
+              <InitialsAvatar name={s.user.displayName} size="md" />
+              <DialogTitle className="text-base flex-1 truncate">
+                {s.user.displayName}
+              </DialogTitle>
+              {!s.videoUrl && !s.audioUrl && (
+                <button
+                  aria-label="تشغيل أو إيقاف"
+                  onClick={() => stop(!paused)}
+                >
+                  {paused ? <Play /> : <Pause />}
+                </button>
+              )}
+              <Share path={"/home?story=" + id} />
+            </div>
+            <div
+              key={id}
+              className="flex-1 min-h-0 overflow-auto flex flex-col items-center gap-4 py-4"
+            >
+              <div className="my-auto w-full space-y-4">
+                {s.imageUrl && (
+                  <img
+                    src={s.imageUrl}
+                    className="object-contain mx-auto max-h-[53dvh]"
+                    alt="صورة القصة"
+                  />
+                )}
+                {s.videoUrl && (
+                  <video
+                    controls
+                    autoPlay
+                    playsInline
+                    ref={(e) => {
+                      media.current = e;
+                    }}
+                    onEnded={advance}
+                    className="w-full max-h-[53dvh]"
+                    src={s.videoUrl}
+                  />
+                )}
+                {s.audioUrl && (
+                  <audio
+                    controls
+                    ref={(e) => {
+                      media.current = e;
+                    }}
+                    onEnded={advance}
+                    className="w-full"
+                    src={s.audioUrl}
+                  />
+                )}
+                <p
+                  className="text-center leading-loose text-xl whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  dir="auto"
+                >
+                  {s.content}
+                </p>
               </div>
             </div>
-          )}
-        </DialogContent>
+            {show && mine && (
+              <div className="max-h-44 overflow-auto bg-black/30 p-4 rounded-xl">
+                {people.isError
+                  ? "تعذر التحميل"
+                  : people.isLoading
+                    ? "…"
+                    : people.data?.length
+                      ? people.data.map((p) => (
+                          <p key={p.id}>
+                            {p.name} <bdi>@{p.username}</bdi>
+                          </p>
+                        ))
+                      : "لم يشاهدها أحد بعد"}
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <button
+                aria-label="السابق"
+                disabled={!i}
+                onClick={() => jump(list[i - 1]?.id)}
+              >
+                <ChevronRight />
+              </button>
+              {mine ? (
+                <button
+                  className="inline-flex gap-2"
+                  onClick={() => {
+                    media.current?.pause();
+                    view(!show);
+                  }}
+                >
+                  <Eye /> المشاهدون
+                </button>
+              ) : (
+                <small>يظهر اسمك لصاحب القصة</small>
+              )}
+              <button aria-label="التالي" onClick={advance}>
+                <ChevronLeft />
+              </button>
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
     </>
   );
 }
+// نهاية شريط القصص
