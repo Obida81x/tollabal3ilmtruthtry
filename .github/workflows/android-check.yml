@@ -21,6 +21,9 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
+      - uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: false
       - name: Compile without production keys
         working-directory: mobile/android
         run: |
