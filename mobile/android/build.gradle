@@ -5,8 +5,8 @@ plugins {
 // فحص الترجمة فقط دون أسرار. بناء الإصدار الفعلي يحتاج إعداد المشروع.
 if (!project.hasProperty('offlineCompileCheck')) {
     apply plugin: 'com.google.gms.google-services'
-} else if (gradle.startParameter.taskNames != ['assembleDebug']) {
-    throw new GradleException('Debug check only')
+} else if (!gradle.startParameter.taskNames.every { it in ['assembleDebug','assembleRelease'] }) {
+    throw new GradleException('Only offline APK builds are supported')
 }
 android {
     namespace 'org.tollabal3ilm.community'

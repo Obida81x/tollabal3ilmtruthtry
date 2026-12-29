@@ -25,7 +25,18 @@ jobs:
         working-directory: mobile/android
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-          gradle --no-daemon assembleDebug -PofflineCompileCheck
+          gradle --no-daemon assembleDebug assembleRelease -PofflineCompileCheck
+          mkdir -p /tmp/tollab-build
+          cp build/outputs/apk/release/*-unsigned.apk /tmp/tollab-build/unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" /tmp/tollab-build/
+          cd /tmp/tollab-build
+          sha256sum unsigned.apk apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tollab-unsigned
+          path: /tmp/tollab-build
+          retention-days: 1
+          if-no-files-found: error
       - name: Allow only this runner to use hardware acceleration
         run: |
           test -c /dev/kvm
