@@ -1,3 +1,4 @@
+import direct from "./direct";
 import googleRouter from "./google";
 import { Router, type IRouter } from "express";
 import community from "./community";
@@ -23,6 +24,7 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(community);
+router.use(direct);
 router.use(googleRouter);
 router.use(sitemapRouter);
 router.use(authRouter);

@@ -201,7 +201,7 @@ router.post(
   },
 );
 
-router.get("/posts/:id/comments", async (req, res): Promise<void> => {
+router.get("/posts/:id/comments", requireUser, async (req, res): Promise<void> => {
   const parsed = ListPostCommentsParams.safeParse(req.params);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request data." });
@@ -239,7 +239,7 @@ router.post(
       res.status(400).json({ error: "Invalid request data." });
       return;
     }
-    const bodyParsed = CreatePostCommentBody.safeParse(req.body);
+    const bodyParsed = CreatePostCommentBody.safeParse({content:typeof req.body?.content==="string"?req.body.content.trim():null});
     if (!bodyParsed.success) {
       res.status(400).json({ error: "Invalid request data." });
       return;

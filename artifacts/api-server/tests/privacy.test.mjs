@@ -37,6 +37,9 @@ nodemailer.createTransport = () => ({
 const bundle = await build({
   stdin: {
     contents: `
+    export {default as direct} from './src/routes/direct';
+    export {default as posts} from './src/routes/posts';
+    export {default as chat} from './src/routes/chat';
     export {default as questions} from './src/routes/fatawa';
     export {default as community} from './src/routes/community';
     export {default as auth} from './src/routes/auth';
@@ -104,7 +107,7 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     if (req.headers.testuser) req.userId = Number(req.headers.testuser);
     next();
   });
-  app.use(fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
+  app.use(fixture.exports.direct,fixture.exports.posts,fixture.exports.chat,fixture.exports.questions,fixture.exports.community,auth, users, admin, applications);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -127,6 +130,15 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
       expires_at timestamp, consumed_at timestamp, created_at timestamp default now());
     CREATE TABLE password_resets(id serial PRIMARY KEY, user_id int, code_hash text, expires_at timestamptz,
       consumed_at timestamptz, created_at timestamptz default now());
+  `);
+  const dm=await readFile("../../lib/db/migrations/direct-messages.sql","utf8");
+  await pg.exec(dm);
+  await pg.exec(dm);
+  await pg.exec(`
+    CREATE TABLE posts(id serial primary key,user_id int,content text);
+    CREATE TABLE post_comments(id serial primary key,post_id int,user_id int,content text,created_at timestamptz default now());
+    CREATE TABLE chat_groups(id serial primary key,name text,gender text,description text,cover_image_url text,created_at timestamptz default now());
+    CREATE TABLE chat_messages(id serial primary key,group_id int,user_id int,content text,audio_url text,created_at timestamptz default now());
   `);
   const migration = await readFile(
     "../../lib/db/migrations/account-security.sql",
@@ -331,7 +343,9 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
   });
   await t.test("التأكيد ينجح مرة واحدة ويحفظ العنوان الجديد", async () => {
     const pair = codes();
-    assert.equal((await call(confirm, pair)).status, 200);
+    assert.notEqual(mail.at(-1).subject,mail.at(-2).subject);
+    const arabic=pair.code.replace(/[0-9]/g,n=>String.fromCharCode(1632+Number(n)));
+    assert.equal((await call(confirm, {...pair,code:arabic})).status, 200);
     assert.equal((await call(confirm, pair)).status, 400);
     assert.equal(await ownEmail(), target);
   });
@@ -603,13 +617,50 @@ test("خصوصية الحساب والتحقق من البريد", async (t) => 
     assert.equal((await http(path,[{...data[0],url:"javascript:alert(1)"}],{testuser:"2"},"PUT")).status,400);
     assert.equal((await http(path,data,{testuser:"2"},"PUT")).status,200);
     assert.deepEqual((await http("/app/stores")).data,[data[0]]);
-    assert.equal((await http("/profile/gender-request",{gender:"female"},{testuser:"3"})).status,200);
+    assert.equal((await http("/profile/gender-request",{gender:"female"},{testuser:"3"})).status,400);
+    const reason="أخطأت عند اختيار القسم أثناء إنشاء الحساب";
+    assert.equal((await http("/profile/gender-request",{gender:"female",reason},{testuser:"3"})).status,200);
     const [row]=(await http("/management/gender",undefined,{testuser:"2"})).data;
-    assert.equal(row.id,3);
+    assert.equal(row.id,3);assert.equal(row.reason,reason);
     const decide=()=>http("/management/gender",{...row,approve:true},{testuser:"2"});
     assert.equal((await decide()).status,200);
     assert.equal((await decide()).status,409);
     assert.equal((await pg.query("select gender from users where id=3")).rows[0].gender,"female");
+  });
+  await t.test("المراسلات الخاصة للطرفين فقط حتى بعد تغيير القسم",async()=>{
+    await pg.exec("INSERT INTO users(id,username,display_name,gender,is_admin,is_main_admin) VALUES(41,'a','a','male',true,true),(42,'b','b','male',false,false),(43,'c','c','female',false,false),(44,'d','d','female',false,false),(45,'e','e','male',false,false)");
+    const me={testuser:"41"}, msg={content:"مرحبا",senderId:44};
+    assert.equal((await http("/direct/42")).status,401);
+    assert.equal((await http("/direct/43",msg,me)).status,403);
+    assert.equal((await http("/direct/41",msg,me)).status,400);
+    assert.equal((await http("/direct/42",msg,me)).status,201);
+    assert.equal((await http("/direct/44",msg,{testuser:"43"})).status,201);
+    assert.equal((await http("/direct/41",undefined,{testuser:"42"})).data.messages[0].userId,41);
+    assert.equal((await http("/direct/41",undefined,{testuser:"45"})).data.messages.length,0);
+    assert.equal((await http("/direct",undefined,me)).data.length,1);
+    await pg.exec("UPDATE users SET gender='female' WHERE id=42");
+    assert.equal((await http("/direct/42",undefined,me)).status,403);
+    assert.equal((await http("/direct",undefined,me)).data.length,0);
+    await pg.exec("UPDATE users SET gender='female' WHERE id=41");
+    assert.equal((await http("/direct/42",undefined,me)).data.messages.length,0);
+    await pg.exec("UPDATE users SET is_active=false WHERE id=42");
+    assert.equal((await http("/direct/42",msg,me)).status,403);
+  });
+  await t.test("إضافة التعليقات وقراءتها دون تسريب بيانات الحساب",async()=>{
+    await pg.exec("INSERT INTO posts(id,user_id,content) VALUES(1,1,'test')");
+    const path="/posts/1/comments",me={testuser:"1"};
+    assert.equal((await http(path)).status,401);
+    assert.equal((await http(path,{content:"   "},me)).status,400);
+    assert.equal((await http(path,{content:"تعليق"},me)).status,201);
+    const [row]=(await http(path,undefined,me)).data;
+    assert.equal(row.content,"تعليق");assert.equal(row.author.email,undefined);
+  });
+  await t.test("آخر رسالة صوتية تظهر بعد 200 رسالة",async()=>{
+    await pg.exec("INSERT INTO chat_groups(id,gender) VALUES(1,'male'); INSERT INTO chat_messages(group_id,user_id,content) SELECT 1,1,'test' FROM generate_series(1,202)");
+    const path="/chat/groups/1/messages",me={testuser:"1"},audioUrl="https://res.cloudinary.com/test/video/upload/a.webm";
+    assert.equal((await http(path,{content:"صوت",audioUrl},me)).status,201);
+    const rows=(await http(path,undefined,me)).data;
+    assert.equal(rows.length,200);assert.equal(rows.at(-1).audioUrl,audioUrl);
   });
   await t.test("النشر بموافقة السائل فقط وعلى نفس الإجابة",async()=>{
     const answeredAt=new Date().toISOString();

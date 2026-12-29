@@ -131,7 +131,8 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
 // بداية تغيير البريد: الطلبات تستخدم نفس هوية الحساب المستخدمة في بقية التطبيق.
 function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { open: boolean; onOpenChange: (o: boolean) => void; currentEmail: string; onSuccess: () => void }) {
-  const { t } = useTranslation();
+  const { t,lang } = useTranslation();
+  const ar=lang==="ar";
   const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,7 +162,11 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
     setLoading(true);
     try {
       const request = step === 1;
-      const payload = request ? { newEmail: newEmail.trim(), currentPassword } : { code, newCode };
+      if(request&&!currentEmail){setError(ar?"لا يوجد بريد حالي مؤكد لهذا الحساب. تواصل مع الإدارة.":"No current email. Contact support.");return;}
+      if(request&&newEmail.trim().toLowerCase()===currentEmail.trim().toLowerCase()){
+        setError(ar?"أدخل بريدًا مختلفًا عن البريد الحالي.":"Enter a different email address.");return;
+      }
+      const payload = request ? { newEmail: newEmail.trim().toLowerCase(), currentPassword } : { code, newCode };
       // لا نرسل كلمة المرور لمسار الخادم القديم إذا كانت نسخة المعاينة متصلة به.
       const action = request ? "email-change/request" : "email-change/confirm";
       await customFetch(`/api/auth/${action}`, {
@@ -180,8 +185,16 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
       }
     } catch (err) {
       const status = err && typeof err === "object" && "status" in err ? err.status : 0;
-      if (status === 429) setError(t("security.waitEmail"));
-      else if (status === 503) setError(t("security.deliveryFailed"));
+      if(!status)setError(ar?"تعذر الاتصال. تأكد من الإنترنت ثم حاول مجددًا.":"Connection failed.");
+      else if(Number(status)>=500&&status!==503)setError(ar?"حدث خطأ بالخادم. حاول لاحقاً ("+status+").":"Server error "+status);
+      else if(status===403)setError(ar?"تأكد من كلمة مرور حساب مجتمع طلبة العلم، لا كلمة مرور Gmail.":"Enter your community account password.");
+      else if(status===409)setError(ar?"هذا العنوان غير متاح. جرّب بريدًا آخر.":"This address is unavailable.");
+      else if(status===401)setError(ar?"انتهت الجلسة، سجّل الدخول مجددًا.":"Please sign in again.");
+      else if(status===429) setError(t("security.waitEmail"));
+      else if (status === 503) {
+        const failed=(err as {data?:{failed?:string}}).data?.failed;
+        setError(ar?"تعذر الإرسال إلى "+(failed==="current"?"بريدك الحالي":failed==="new"?"البريد الجديد":"البريد")+". تم إلغاء الطلب. أعد المحاولة بعد دقيقة.":t("security.deliveryFailed"));
+      }
       else setError(t(step === 1 ? "security.requestFailed" : "security.confirmFailed"));
     } finally {
       setLoading(false);
@@ -190,23 +203,23 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
 
   return (
     <Dialog open={open} onOpenChange={value => { if (!loading) onOpenChange(value); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[88dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle style={{ fontFamily: "var(--app-font-serif)" }}>{t("security.changeEmail")}</DialogTitle>
         </DialogHeader>
         {success ? (
           <div className="py-6 text-center text-primary font-medium">{t("security.emailChanged")}</div>
         ) : step === 1 ? (
-          <form onSubmit={submit} className="space-y-4 py-2">
+          <form key={step} onSubmit={submit} className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">{t("security.step1Email")}</p>
             <p className="text-xs text-muted-foreground"><span className="font-medium">{currentEmail}</span></p>
             <div>
               <Label>{t("security.newEmail")}</Label>
-              <Input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required autoFocus />
+              <Input type="email" dir="ltr" disabled={loading} value={newEmail} onChange={e => setNewEmail(e.target.value)} required autoFocus />
             </div>
             <div>
               <Label htmlFor="current-password">{t("security.currentPassword")}</Label>
-              <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} required />
+              <Input id="current-password" placeholder={ar?"كلمة مرور حساب المنصة":"Community account password"} type="password" disabled={loading} autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} required />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
@@ -215,19 +228,19 @@ function ChangeEmailDialog({ open, onOpenChange, currentEmail, onSuccess }: { op
             </DialogFooter>
           </form>
         ) : (
-          <form onSubmit={submit} className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">{t("security.step2Email")}</p>
+          <form key={step} onSubmit={submit} className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">{t("security.step2Email")} {ar?"افحص البريد غير المرغوب فيه في الحسابين.":"Check spam in both inboxes."}</p>
             <div>
-              <Label htmlFor="old-code">{t("security.oldCode")}</Label>
-              <Input id="old-code" pattern="[0-9]{6}" value={code} onChange={e => setCode(e.target.value)} required autoFocus inputMode="numeric" maxLength={6} />
+              <Label htmlFor="old-code"><bdi className="block break-all">{currentEmail}</bdi> {t("security.oldCode")}</Label>
+              <Input id="old-code" dir="ltr" pattern="[0-9٠-٩۰-۹]{6}" value={code} onChange={e => setCode(e.target.value)} required autoFocus inputMode="numeric" maxLength={6} />
             </div>
             <div>
-              <Label htmlFor="new-code">{t("security.newCode")}</Label>
-              <Input id="new-code" pattern="[0-9]{6}" value={newCode} onChange={e => setNewCode(e.target.value)} required inputMode="numeric" maxLength={6} />
+              <Label htmlFor="new-code"><bdi className="block break-all">{newEmail}</bdi> {t("security.newCode")}</Label>
+              <Input id="new-code" dir="ltr" pattern="[0-9٠-٩۰-۹]{6}" value={newCode} onChange={e => setNewCode(e.target.value)} required inputMode="numeric" maxLength={6} />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
-              <Button type="button" disabled={loading} variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+              <Button type="button" disabled={loading} variant="outline" onClick={()=>{setStep(1);setCode("");setNewCode("");setError(null)}}>{ar?"الرجوع لطلب رمزين جديدين":"Request new codes"}</Button>
               <Button type="submit" disabled={loading}>{loading ? "…" : t("security.changeEmail")}</Button>
             </DialogFooter>
           </form>
@@ -404,6 +417,7 @@ export default function ProfilePage() {
                   <Badge variant="secondary" className="mt-3" data-testid="badge-profile-gender">
                     {user.gender === "male" ? t("common.brother") : t("common.sister")}
                   </Badge>
+                  {!isOwn && me && me.gender===user.gender && <Button asChild className="mt-3"><Link href={"/messages/"+user.id}>{t("nav.messages")}</Link></Button>}
                   {isOwn && (
                     <div className="flex gap-2 mt-4 flex-wrap justify-center">
                       <Button variant="outline" size="sm" className="gap-2" onClick={() => setOpen(true)} data-testid="button-edit-profile">

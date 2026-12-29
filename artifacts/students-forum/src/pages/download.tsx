@@ -170,6 +170,7 @@ type RequestRow = {
   username: string;
   gender: string;
   target: string;
+  reason: string;
 };
 async function manage(path: string, data?: unknown) {
   const r = await fetch(
@@ -296,9 +297,16 @@ export function AppManagement() {
         <div key={r.request} className="flex flex-wrap gap-3 items-center">
           <bdi>{r.username}</bdi> طلب التغيير إلى{" "}
           {r.target === "male" ? "ذكر" : "أنثى"}
+          <p
+            className="w-full whitespace-pre-wrap break-words rounded-lg bg-muted p-3"
+            dir="auto"
+          >
+            {r.reason || "طلب قديم بلا سبب. اطلب من العضو إعادة التقديم."}
+          </p>
           {[true, false].map((approve) => (
             <Button
               key={String(approve)}
+              disabled={approve && !r.reason}
               onClick={() => {
                 if (
                   confirm(
@@ -307,7 +315,7 @@ export function AppManagement() {
                       : "رفض الطلب؟",
                   )
                 )
-                  manage("gender", { ...r, approve })
+                  manage("gender", { id: r.id, request: r.request, approve })
                     .then(() => {
                       rows((v) => v.filter((x) => x.request !== r.request));
                       message("تمت المراجعة");
@@ -324,37 +332,71 @@ export function AppManagement() {
   );
 }
 export function GenderRequest({ gender }: { gender: string }) {
-  const [msg, set] = useState("");
+  const [open, toggle] = useState(false),
+    [reason, edit] = useState(""),
+    [busy, wait] = useState(false),
+    [msg, status] = useState("");
+  const target = gender === "male" ? "female" : "male";
   return (
-    <div>
+    <div className="w-full space-y-2">
       <Button
         variant="outline"
         type="button"
         size="sm"
-        onClick={async () => {
-          const target = gender === "male" ? "female" : "male";
-          if (
-            !confirm(
-              "طلب تصحيح الجنس إلى " +
-                (target === "male" ? "ذكر" : "أنثى") +
-                "؟ يحتاج التغيير موافقة المشرف الرئيسي.",
-            )
-          )
-            return;
-          const r = await fetch("/api/profile/gender-request", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ gender: target }),
-          }).catch(() => null);
-          set(
-            r?.ok ? "طلبك بانتظار المراجعة" : "تعذر إرسال الطلب. حاول لاحقاً.",
-          );
-        }}
+        disabled={busy}
+        onClick={() => toggle(!open)}
       >
-        طلب تصحيح الجنس
+        {open ? "إلغاء" : "طلب تصحيح الجنس"}
       </Button>
+      {open && (
+        <div className="space-y-2">
+          <label>
+            سبب التصحيح إلى {target === "male" ? "ذكر" : "أنثى"} (10 أحرف على
+            الأقل)
+            <textarea
+              className="w-full border rounded-xl p-3 bg-background"
+              rows={4}
+              maxLength={1000}
+              value={reason}
+              onChange={(e) => edit(e.target.value)}
+            />
+          </label>
+          <p className="text-sm">
+            اشرح الخطأ للمشرف الرئيسي. لا ترفق وثائق أو بيانات حساسة. لن يتغير
+            القسم إلا بعد الموافقة.
+          </p>
+          <Button
+            type="button"
+            disabled={
+              busy || reason.trim().length < 10 || !/[\p{L}]/u.test(reason)
+            }
+            onClick={async () => {
+              wait(true);
+              status("");
+              const r = await fetch("/api/profile/gender-request", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ gender: target, reason }),
+              }).catch(() => null);
+              wait(false);
+              if (r?.ok) {
+                toggle(false);
+                edit("");
+                status("طلبك بانتظار المراجعة");
+              } else
+                status(
+                  r?.status === 409
+                    ? "يوجد طلب قيد المراجعة أو تغيّر القسم بالفعل."
+                    : "تعذّر إرسال الطلب. حاول لاحقاً.",
+                );
+            }}
+          >
+            إرسال للمراجعة
+          </Button>
+        </div>
+      )}
       <p role="status">{msg}</p>
     </div>
   );
 }
-// نهاية لوحة المتاجر ومراجعة الطلبات
+// نهاية مراجعة الطلبات
