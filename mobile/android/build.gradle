@@ -20,8 +20,6 @@ android {
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
-        java.srcDirs = ['.']
-        java.include 'MainActivity.java', 'Push.java'
         res.srcDirs = ['res']
     }
     buildFeatures { buildConfig = true }
