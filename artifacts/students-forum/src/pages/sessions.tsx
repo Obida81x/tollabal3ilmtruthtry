@@ -1,7 +1,7 @@
 import {GoogleOptions} from "@/components/GoogleOptions";
 import { useState } from "react";
 import { Link } from "wouter";
-import { Video, Radio, Calendar, Plus } from "lucide-react";
+import { FiVideo as Video, FiRadio as Radio, FiCalendar as Calendar, FiPlus as Plus } from "react-icons/fi";
 import {
   useListMeetings,
   useCreateMeeting,

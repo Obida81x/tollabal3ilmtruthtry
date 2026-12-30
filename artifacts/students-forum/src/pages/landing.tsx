@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useEffect } from "react";
-import { ArrowRight, BookOpen, Users, Video, GraduationCap } from "lucide-react";
+import { FiArrowRight as ArrowRight, FiBookOpen as BookOpen, FiUsers as Users, FiVideo as Video, FiClipboard as GraduationCap } from "react-icons/fi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
@@ -96,7 +96,7 @@ export default function LandingPage() {
           </p>
           <ArabesqueDivider className="my-10 max-w-md mx-auto" />
           <div className="flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className="gap-2 bg-[#ffba08] text-[#003d39] border-transparent font-bold" data-testid="button-hero-join">
+            <Button asChild size="lg" className="gap-2 bg-gold text-gold-foreground border-transparent font-bold" data-testid="button-hero-join">
               <Link href="/register">
                 {t("landing.enterMajlis")}{" "}
                 <ArrowRight className={lang === "ar" ? "h-4 w-4 rotate-180" : "h-4 w-4"} />

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { Link, useRoute } from "wouter";
-import { MessageCircle, Send } from "lucide-react";
+import { FiMessageCircle as MessageCircle, FiSend as Send } from "react-icons/fi";
 import { AppLayout } from "./AppLayout";
 import { Button } from "./ui/button";
 import { useTranslation } from "@/lib/i18n";
@@ -22,9 +22,13 @@ type Thread = { messages: Entry[]; peer?: Person; more?: boolean };
 export function Discussion({
   path,
   direct = false,
+  like, actions, canComment = true,
 }: {
   path: string;
   direct?: boolean;
+  like?: React.ReactNode;
+  actions?: React.ReactNode;
+  canComment?: boolean;
 }) {
   const { user } = useAuth(),
     ar = useTranslation().lang === "ar";
@@ -91,7 +95,9 @@ export function Discussion({
   };
   return (
     <section className="mt-3 border-t pt-2">
-      {!direct && (
+      <div className="post-tools flex flex-wrap items-center gap-1 text-primary">
+        {like}
+      {!direct && canComment && (
         <Button
           type="button"
           variant="ghost"
@@ -100,9 +106,11 @@ export function Discussion({
           onClick={() => toggle(!open)}
         >
           <MessageCircle />
-          {ar ? "التعليقات" : "Comments"} {q.data?.messages.length}
+          <span className={like ? "sr-only" : undefined}>{ar ? "التعليقات" : "Comments"}</span> {q.data?.messages.length}
         </Button>
       )}
+        {actions}
+      </div>
       {open &&
         (q.isError ? (
           <div role="alert">

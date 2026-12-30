@@ -1,5 +1,5 @@
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, ArrowRight, Download, BookOpen } from "lucide-react";
+import { FiArrowLeft as ArrowLeft, FiArrowRight as ArrowRight, FiDownload as Download, FiBookOpen as BookOpen } from "react-icons/fi";
 import {
   useGetBook,
   getGetBookQueryKey,

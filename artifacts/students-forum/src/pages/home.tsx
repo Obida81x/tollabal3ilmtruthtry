@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Users, Newspaper, BookOpen, Video, ArrowRight } from "lucide-react";
+import { FiUsers as Users, FiFileText as Newspaper, FiBookOpen as BookOpen, FiVideo as Video, FiArrowRight as ArrowRight } from "react-icons/fi";
 import { useAuth, useRequireAuth } from "@/lib/auth";
 import {
   useGetDashboardSummary,

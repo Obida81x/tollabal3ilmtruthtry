@@ -23,7 +23,7 @@ export function InitialsAvatar({ src,name, className, size = "md", testId }: Pro
       data-testid={testId}
       className={cn(
         "flex items-center justify-center rounded-full font-medium select-none",
-        "bg-gradient-to-br from-primary to-secondary text-primary-foreground",
+        "bg-muted text-primary",
         "ring-1 ring-border/50 shadow-sm",
         sizeMap[size],
         className,

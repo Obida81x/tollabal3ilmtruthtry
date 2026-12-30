@@ -1,7 +1,7 @@
 import {Share} from "./SocialTools";
 import {Report,Save,Verified} from "./Hub";
 import {Discussion} from "./Discussion";
-import { Heart, Trash2 } from "lucide-react";
+import { FiHeart as Heart, FiTrash2 as Trash2 } from "react-icons/fi";
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ export function PostCard({ post }: { post: Post }) {
   const queryClient = useQueryClient();
   const toggle = useTogglePostLike();
   const adminDelete = useAdminDeletePost();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const { user } = useAuth();
 
   const handleLike = () => {
@@ -139,10 +139,15 @@ export function PostCard({ post }: { post: Post }) {
             />
           </div>
         )}
-        <div className="mt-4 flex items-center justify-between">
+        <Discussion
+          path={`/api/posts/${post.id}/comments`}
+          canComment={!!user}
+          like={
           <Button
             variant="ghost"
             size="sm"
+            aria-label={lang === "ar" ? "إعجاب" : "Like"}
+            aria-pressed={!!post.likedByMe}
             onClick={handleLike}
             disabled={toggle.isPending}
             data-testid={`button-like-${post.id}`}
@@ -156,9 +161,13 @@ export function PostCard({ post }: { post: Post }) {
             />
             <span data-testid={`text-likes-${post.id}`}>{post.likeCount}</span>
           </Button>
-        </div>
-        {user&&<div className="flex flex-wrap items-center gap-3"><Share path={"/benefit/"+post.id}/><Save id={post.id}/>{user.id!==post.author.id&&<Report target={post.id} kind="post"/>}</div>}
-        {user && <Discussion path={`/api/posts/${post.id}/comments`} />}
+          }
+          actions={user && <>
+            <Save id={post.id} />
+            <Share path={"/benefit/" + post.id} />
+            {user.id !== post.author.id && <Report target={post.id} kind="post" />}
+          </>}
+        />
       </CardContent>
     </Card>
   );
