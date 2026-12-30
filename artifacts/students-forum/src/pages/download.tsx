@@ -88,20 +88,20 @@ export default function DownloadPage() {
             <Smartphone /> Android
           </h2>
           <p className="text-muted-foreground text-sm">
-            Android 8+ · APK · 1.4.0
+            Android 8+ · APK · 1.5.0
           </p>
           <Button asChild className="w-full gap-2">
-            <a href="/Tollab.apk" download>
+            <a href="/Tollab.apk?v=6" download>
               <Download />
               {ar ? "تحميل مباشر" : "Download APK"}
             </a>
           </Button>
           <p className="text-sm leading-7">
             {ar
-              ? "افتح الملف بعد اكتمال التنزيل واتبع تعليمات جهازك. نزّل التحديثات من هذه الصفحة."
-              : "Open the downloaded file and follow the device prompts. Get updates here."}
+              ? "افتح الملف بعد التنزيل. إذا كان التطبيق مثبتًا، اختر «تحديث» بدون حذف النسخة السابقة. اسمح بالإشعارات عند فتح التطبيق."
+              : "Open the APK and choose Update if already installed. Keep the previous installation and allow notifications when prompted."}
           </p>
-          <a className="text-sm underline" href="/Tollab.apk.sha256">
+          <a className="text-sm underline" href="/Tollab.apk.sha256?v=6">
             SHA-256
           </a>
         </section>

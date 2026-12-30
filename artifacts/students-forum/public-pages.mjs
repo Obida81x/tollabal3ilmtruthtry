@@ -24,6 +24,6 @@ const download = source.replace(/<script type="application\/ld\+json">[\s\S]*?<\
 assert(download.includes(`rel="canonical" href="${origin}/download"`));
 await writeFile("dist/download.html",download.replace(root,body(`
 <h1>حمّل تطبيق مجتمع طلبة العلم</h1>
-<p>على أندرويد 8 أو أحدث، <a href="/Tollab.apk" download>نزّل ملف التطبيق مباشرة</a>.</p>
+<p>على أندرويد 8 أو أحدث، <a href="/Tollab.apk?v=6" download>نزّل تطبيق طلبة العلم 1.5.0 مباشرة</a>.</p>
 <p>على آيفون وآيباد، افتح الموقع في Safari واختر من قائمة المشاركة «إضافة إلى الشاشة الرئيسية».</p>
 <a href="/">العودة إلى مجتمع طلبة العلم</a>`)));
