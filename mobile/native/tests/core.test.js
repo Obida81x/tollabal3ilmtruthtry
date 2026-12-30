@@ -57,3 +57,71 @@ test("إبقاء حدود multipart للنظام", async (t) => {
   });
   await client("x")("/room-media", data);
 });
+const { site, sharedRoute, inbox, catalog, storyList } = require("../core");
+test("فتح روابط المشاركة دون توجيه غير موثوق", () => {
+  for (const [suffix, name] of [
+    ["home?story=", "القصص"],
+    ["benefit/", "التعليقات"],
+    ["library/", "تفاصيل الكتاب"],
+    ["sessions/", "تفاصيل المجلس"],
+    ["tests/", "الاختبار"],
+    ["profile/", "الملف"],
+  ])
+    assert.deepEqual(sharedRoute(site + "/" + suffix + "12"), { name, id: 12 });
+  for (const bad of [
+    site + ".example.org/benefit/1",
+    site + "/benefit/-2",
+    site + "/benefit/2?x=1",
+    site + "/home?story=0",
+    site + "/profile/9007199254740993",
+    "x" + site + "/library/1",
+  ])
+    assert.equal(sharedRoute(bad), null);
+});
+test("تنقية القصص وترتيبها دون تغيير بيانات الاستجابة", () => {
+  const groups = [
+    {
+      user: { id: 1 },
+      stories: [
+        { id: 3, expiresAt: "2031-02-01" },
+        { id: 2, expiresAt: "2031-01-01" },
+        { id: 1, expiresAt: "2030-01-01" },
+      ],
+    },
+    { user: { id: 2 }, stories: [{ id: 4, expiresAt: "2031-01-01" }] },
+  ];
+  assert.deepEqual(
+    storyList(groups, [{ id: 2 }], Date.parse("2030-01-01")).map((x) => x.id),
+    [2, 3],
+  );
+  assert.equal(groups[0].stories[0].id, 3);
+});
+test("الصندوق يوحد البحث ويحافظ على فرق هوية الحلقة والشخص", () => {
+  const groups = [
+      { id: 1, name: "فقه" },
+      { id: 2, name: "حديث", pinned: true },
+    ],
+    users = [
+      { id: 1, username: "Ali" },
+      { id: 2, username: "blocked" },
+    ];
+  assert.deepEqual(
+    inbox(groups, users, "", [{ id: 2 }]).map((x) => [x.id, x.group]),
+    [
+      [2, true],
+      [1, true],
+      [1, false],
+    ],
+  );
+  assert.equal(inbox(groups, users, " ALI ")[0].id, 1);
+  assert.equal(inbox(groups, users, "فقه")[0].group, true);
+});
+test("الجمع بين البحث وتصنيف الكتاب ونوع المجلس", () => {
+  const rows = [
+    { title: "كتاب", category: "فقه", kind: "live" },
+    { title: "كتاب", category: "حديث", kind: "recorded" },
+  ];
+  assert.deepEqual(catalog(rows, true, "كتاب", "حديث"), [rows[1]]);
+  assert.deepEqual(catalog(rows, false, "", "live"), [rows[0]]);
+  assert.deepEqual(catalog(rows, false, "غائب", "live"), []);
+});

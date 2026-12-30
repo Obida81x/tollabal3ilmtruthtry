@@ -22,18 +22,22 @@ export async function identity() {
 }
 // بداية ربط التنبيهات بالجلسة الحالية دون إرسال نص الرسالة في التنبيه
 let messaging, service, alerts;
-async function receive(message) {
-  if (Platform.OS === "ios" && message.notification) return;
+async function receive(message, foreground = false) {
+  if (!foreground && Platform.OS === "ios" && message.notification) return;
   if (message.data?.event !== "refresh") return;
   const token = await Secure.getItemAsync(key);
-  if (!token) return;
+  if (!token || (await Secure.getItemAsync(key + ".push")) !== "yes") return;
   const state = await client(token)("/hub/mobile");
   if (
     state.alerts.some((a) => a.at > state.seen) &&
     token === (await Secure.getItemAsync(key))
   ) {
     await alerts.scheduleNotificationAsync({
-      content: { title: "مجتمع طلبة العلم", body: "لديك رسائل جديدة" },
+      content: {
+        data: { event: "refresh" },
+        title: "مجتمع طلبة العلم",
+        body: "لديك رسائل جديدة",
+      },
       trigger: null,
     });
   }
@@ -54,7 +58,7 @@ export function setup() {
   messaging.setBackgroundMessageHandler(service, (m) =>
     receive(m).catch(() => {}),
   );
-  messaging.onMessage(service, (m) => receive(m).catch(() => {}));
+  messaging.onMessage(service, (m) => receive(m, true).catch(() => {}));
   messaging.onTokenRefresh(service, async (token) => {
     const auth = await Secure.getItemAsync(key);
     if (auth && (await Secure.getItemAsync(key + ".push")) === "yes")
@@ -79,3 +83,30 @@ export async function clear() {
   if (enabled) await alerts.dismissAllNotificationsAsync().catch(() => {});
 }
 // نهاية التنبيهات
+
+// فتح الرسائل من الإشعار دون استخراج معرّفات محادثات من بيانات خارجية.
+export function watchNotifications(open) {
+  if (!enabled || !alerts) return;
+  let live = true;
+  const receiveTap = (r) => {
+    if (live && r?.notification?.request?.content?.data?.event === "refresh") {
+      alerts.clearLastNotificationResponse();
+      open();
+    }
+  };
+  const response = alerts.addNotificationResponseReceivedListener(receiveTap);
+  receiveTap(alerts.getLastNotificationResponse());
+  const fromFirebase = (m) => {
+    if (live && m?.data?.event === "refresh") open();
+  };
+  const off = messaging.onNotificationOpenedApp(service, fromFirebase);
+  messaging
+    .getInitialNotification(service)
+    .then(fromFirebase)
+    .catch(() => {});
+  return () => {
+    live = false;
+    response.remove();
+    off();
+  };
+}

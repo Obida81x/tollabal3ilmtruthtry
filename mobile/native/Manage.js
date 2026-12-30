@@ -8,6 +8,7 @@ import {
   Input,
   Card,
   Person,
+  Avatar,
   Load,
   confirm,
   pick,
@@ -78,7 +79,9 @@ function Form({ fields, initial = {}, submit, button = "حفظ", children }) {
                 "reasons",
               ].includes(k)}
               keyboard={
-                ["age", "pages", "durationMinutes"].includes(k)
+                ["age", "pages", "durationMinutes", "code", "newCode"].includes(
+                  k,
+                )
                   ? "numeric"
                   : "default"
               }
@@ -249,7 +252,8 @@ export default function Manage() {
     update,
   } = useApp();
   const main = u.isAdmin && u.isMainAdmin;
-  const [q, search] = useState("");
+  const [q, search] = useState(""),
+    [notes, editNote] = useState({});
   function change(title, path, body, method = "POST") {
     return () =>
       confirm(title + "؟", async () => {
@@ -292,6 +296,7 @@ export default function Manage() {
         >
           {(v, set) => (
             <>
+              <Avatar user={v} size={80} />
               <B
                 icon="camera"
                 on={async () => {
@@ -361,6 +366,11 @@ export default function Manage() {
     case "المحظورون":
       return (
         <>
+          {!hub ? (
+            <T>جارٍ التحميل…</T>
+          ) : (
+            !hub.blocked.length && <T>لا يوجد أعضاء محظورون</T>
+          )}
           {hub?.blocked.map((b) => (
             <B
               key={b.id}
@@ -488,6 +498,9 @@ export default function Manage() {
         <>
           {menu([
             "إدارة الأعضاء",
+            "المفتون",
+            "المكتبة",
+            "المجالس",
             "حلقة جديدة",
             "اختبار جديد",
             "إدارة كتاب",
@@ -506,6 +519,31 @@ export default function Manage() {
           ])}
         </>
       );
+    case "المفتون":
+      return (
+        <Load path="/admin/muftis">
+          {(rows) =>
+            rows.map((x) => (
+              <Card key={x.id}>
+                <Person user={x.user} note={date(x.assignedAt)} />
+                {x.userId !== u.id && (
+                  <B
+                    danger
+                    on={change(
+                      "سحب الإفتاء",
+                      "/admin/muftis/" + x.userId,
+                      undefined,
+                      "DELETE",
+                    )}
+                  >
+                    سحب الإفتاء
+                  </B>
+                )}
+              </Card>
+            ))
+          }
+        </Load>
+      );
     case "إدارة الأعضاء":
       return (
         <>
@@ -518,21 +556,23 @@ export default function Manage() {
                     .toLowerCase()
                     .includes(q.toLowerCase()),
                 )
-                .slice(0, 50)
+
                 .map((x) => (
                   <Card key={x.id}>
                     <Person user={x} />
                     {!x.isMainAdmin && x.id !== u.id && (
                       <>
-                        <B
-                          on={change(
-                            "تغيير حالة " + x.username,
-                            "/admin/users/" + x.id + "/active",
-                            { value: !x.isActive },
-                          )}
-                        >
-                          {x.isActive ? "تعطيل" : "تفعيل"}
-                        </B>
+                        {(main || !x.isAdmin) && (
+                          <B
+                            on={change(
+                              "تغيير حالة " + x.username,
+                              "/admin/users/" + x.id + "/active",
+                              { value: !x.isActive },
+                            )}
+                          >
+                            {x.isActive ? "تعطيل" : "تفعيل"}
+                          </B>
+                        )}
                         {main && (
                           <>
                             <B
@@ -711,6 +751,24 @@ export default function Manage() {
                 </T>
                 <T>{x.reason || x.reasons}</T>
                 <T small>{x.notes || x.status}</T>
+                {!gender && (
+                  <>
+                    <T small>
+                      {x.age} • {x.contactEmail} • {date(x.createdAt)}
+                    </T>
+                    {x.status === "pending" && (
+                      <Input
+                        multi
+                        maxLength={1000}
+                        hint="رسالة لصاحب الطلب (اختياري)"
+                        value={notes[x.id]}
+                        set={(value) =>
+                          editNote((old) => ({ ...old, [x.id]: value }))
+                        }
+                      />
+                    )}
+                  </>
+                )}
                 {(gender || x.status === "pending") && (
                   <Row>
                     {[true, false].map((a) => (
@@ -728,7 +786,7 @@ export default function Manage() {
                                 "/admin-applications/" + x.id,
                                 {
                                   status: a ? "approved" : "rejected",
-                                  message: "",
+                                  message: notes[x.id]?.trim() || undefined,
                                 },
                                 "PATCH",
                               )
@@ -753,14 +811,28 @@ export default function Manage() {
               <Card>
                 {Object.entries(d.stats).map(([k, v]) => (
                   <T key={k}>
-                    {k} • {v}
+                    {{
+                      members: "الأعضاء",
+                      active: "النشطون اليوم",
+                      comments: "تعليقات اليوم",
+                      visits: "فتح المنصة اليوم",
+                    }[k] || k}{" "}
+                    • {v}
                   </T>
                 ))}
               </Card>
               {d.cases.map((x) => (
                 <Card key={x.id}>
                   <T title>
-                    {x.kind} • {x.reporter}
+                    {
+                      {
+                        user: "عضو",
+                        post: "منشور",
+                        comment: "تعليق",
+                        deletion: "طلب حذف",
+                      }[x.kind]
+                    }{" "}
+                    • {x.reporter}
                   </T>
                   <T>{x.reason}</T>
                   <T small>{x.summary}</T>

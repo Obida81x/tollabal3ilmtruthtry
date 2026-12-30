@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
+  AppState,
+  Modal,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -21,7 +23,15 @@ import { Amiri_700Bold } from "@expo-google-fonts/amiri/700Bold";
 import * as Secure from "expo-secure-store";
 import Icon from "@expo/vector-icons/Feather";
 import { client, site } from "./core";
-import { key, clear, google, identity, enabled, subscribe } from "./device";
+import {
+  key,
+  clear,
+  google,
+  identity,
+  enabled,
+  subscribe,
+  watchNotifications,
+} from "./device";
 import {
   light,
   dark,
@@ -35,8 +45,9 @@ import {
   Avatar,
   confirm,
   fail,
+  open,
 } from "./UI";
-import { label } from "./language";
+import { label, landing } from "./language";
 import Community from "./Community";
 import Learn from "./Learn";
 import Manage from "./Manage";
@@ -48,9 +59,82 @@ const tabs = [
   ["المكتبة", "book-open"],
   ["المزيد", "grid"],
 ];
+function Welcome({ change, closed }) {
+  const { english, c, language } = useApp(),
+    copy = (k) => landing[k][english ? 0 : 1];
+  return (
+    <>
+      <Row style={{ justifyContent: "space-between" }}>
+        <B on={language}>{english ? "العربية" : "English"}</B>
+        <B on={() => change("دخول")}>دخول</B>
+      </Row>
+      <View style={{ alignItems: "center", paddingVertical: 18, gap: 15 }}>
+        <T title style={{ fontSize: 29, textAlign: "center" }}>
+          {copy("heroTitleLine1")}
+          {"\n"}
+          <T title style={{ fontSize: 29, color: c.accent }}>
+            {copy("heroTitleLine2")}
+          </T>
+        </T>
+        <T style={{ textAlign: "center", lineHeight: 29, color: c.muted }}>
+          {copy("heroBody")}
+        </T>
+        <Row style={{ justifyContent: "center" }}>
+          {!closed && (
+            <B
+              style={{ backgroundColor: "#efad28" }}
+              on={() => change("إنشاء حساب")}
+            >
+              {copy("enterMajlis")}
+            </B>
+          )}
+          <B on={() => change("دخول")}>{copy("iHaveAccount")}</B>
+        </Row>
+      </View>
+      <T title>{copy("featuresHeading")}</T>
+      {[
+        ["library", "book-open"],
+        ["sittings", "video"],
+        ["halaqah", "users"],
+        ["tests", "award"],
+      ].map(([k, icon]) => (
+        <Card key={k}>
+          <Row>
+            <Icon name={icon} size={22} color={c.accent} />
+            <T title style={{ flex: 1 }}>
+              {copy("feature." + k + "Title")}
+            </T>
+          </Row>
+          <T>{copy("feature." + k + "Body")}</T>
+        </Card>
+      ))}
+      <Card style={{ backgroundColor: c.accent }}>
+        <T
+          style={{
+            fontFamily: "Amiri",
+            fontSize: 23,
+            textAlign: "center",
+            color: c.contrast,
+          }}
+        >
+          {copy("quote")}
+        </T>
+        <T small style={{ color: c.contrast }}>
+          {copy("quoteSource")}
+        </T>
+      </Card>
+      {!closed && (
+        <B solid on={() => change("إنشاء حساب")}>
+          {copy("beginJourney")}
+        </B>
+      )}
+    </>
+  );
+}
 function Auth({ login }) {
-  const { api, c, english, language } = useApp(),
-    [mode, change] = useState("دخول"),
+  const { api, c, english, language, flags } = useApp(),
+    [remember, rememberSet] = useState(true),
+    [mode, change] = useState("ترحيب"),
     [v, set] = useState({ gender: "male" }),
     [challenge, code] = useState("");
   const reg = mode === "إنشاء حساب",
@@ -59,31 +143,53 @@ function Auth({ login }) {
   const field = (k, hint, secret = false) => (
     <Input
       hint={hint}
+      maxLength={
+        { code: 6, bio: 280, email: 254, username: 32, displayName: 60 }[k]
+      }
       secret={secret}
       value={v[k]}
       set={(t) => {
         set({ ...v, [k]: t });
-        if (k === "email") code("");
+        if (k === "email") {
+          revision.current++;
+          code("");
+        }
       }}
       keyboard={
         k === "email" ? "email-address" : k === "code" ? "numeric" : "default"
       }
     />
   );
+  const revision = useRef(0);
   function switchTo(m) {
+    revision.current++;
     change(m);
     set({ gender: "male" });
     code("");
   }
   async function send() {
+    if (!email || !email.includes("@")) throw Error("تحقق من بريدك الإلكتروني");
+    const request = ++revision.current;
     const data = await api(
       reg ? "/auth/register/code" : "/auth/forgot-password",
       { email },
     );
+    if (request !== revision.current) return;
+    if (data.emailConfigured === false || (reg && !data.challenge))
+      throw Error("تعذر إرسال رمز التحقق");
+    set((old) => ({ ...old, code: "" }));
     code(reg ? data.challenge : "reset");
     Alert.alert("راجع بريدك", "أدخل رمز التحقق المرسل إلى بريدك.");
   }
   async function submit() {
+    if (reg && !/^[a-zA-Z0-9_]{3,32}$/.test(v.username?.trim() || ""))
+      throw Error(
+        "اسم المستخدم من ٣ إلى ٣٢ حرفًا إنجليزيًا أو رقمًا أو شرطة سفلية",
+      );
+    if (reg && (v.displayName?.trim().length || 0) < 2)
+      throw Error("أدخل الاسم الظاهر");
+    if ((reg || reset) && (v.password?.length || 0) < 6)
+      throw Error("كلمة المرور ستة أحرف على الأقل");
     if (reset) {
       await api("/auth/reset-password", {
         email,
@@ -97,15 +203,25 @@ function Auth({ login }) {
       await api(
         reg ? "/auth/register" : "/auth/login",
         reg
-          ? { ...v, email, challenge }
+          ? {
+              ...v,
+              bio: v.bio?.trim() || undefined,
+              country: v.country?.trim() || undefined,
+              username: v.username.trim(),
+              displayName: v.displayName.trim(),
+              email,
+              challenge,
+            }
           : {
               username: v.username?.trim(),
               password: v.password,
-              rememberMe: true,
+              rememberMe: remember,
             },
       ),
+      reg || remember,
     );
   }
+  const closed = flags.closed || flags.maintenance;
   return (
     <View style={{ marginTop: 26, gap: 16 }}>
       <Image
@@ -122,75 +238,120 @@ function Auth({ login }) {
       >
         مجتمع طلبة العلم
       </T>
-      <Card>
-        <Row>
-          <T title>{label(english, mode)}</T>
-          <B on={language}>{english ? "العربية" : "English"}</B>
-        </Row>
-        {!reset && field("username", "اسم المستخدم")}
-        {reg && (
-          <>
-            {field("displayName", "الاسم الظاهر")}
-            {field("country", "البلد")}
-            <Row>
-              {["male", "female"].map((g) => (
-                <B
-                  key={g}
-                  solid={v.gender === g}
-                  on={() => set({ ...v, gender: g })}
-                >
-                  {g === "male" ? "طلاب" : "طالبات"}
+      {closed && (
+        <T>
+          {flags.maintenance ? "المنصة قيد الصيانة" : "التسجيل مغلق مؤقتًا"}
+        </T>
+      )}
+      {mode === "ترحيب" ? (
+        <Welcome change={switchTo} closed={closed} />
+      ) : (
+        <Card>
+          <Row>
+            <B icon="home" label="الرئيسية" on={() => switchTo("ترحيب")} />
+            <T title>{label(english, mode)}</T>
+            <B on={language}>{english ? "العربية" : "English"}</B>
+          </Row>
+          {!reset && field("username", "اسم المستخدم")}
+          {reg && (
+            <>
+              {field("displayName", "الاسم الظاهر")}
+              {field("country", "البلد")}
+              {field("bio", "نبذة")}
+              <Row>
+                {["male", "female"].map((g) => (
+                  <B
+                    key={g}
+                    solid={v.gender === g}
+                    on={() => set({ ...v, gender: g })}
+                  >
+                    {g === "male" ? "طلاب" : "طالبات"}
+                  </B>
+                ))}
+              </Row>
+            </>
+          )}
+          {(reg || reset) && (
+            <>
+              {field("email", "البريد الإلكتروني")}
+              <B disabled={reg && closed} on={send}>
+                إرسال رمز التحقق
+              </B>
+              {field("code", "رمز التحقق")}
+            </>
+          )}
+          {field(
+            "password",
+            reset ? "كلمة المرور الجديدة" : "كلمة المرور",
+            true,
+          )}
+          {!reg && !reset && (
+            <B
+              icon={remember ? "check-square" : "square"}
+              on={() => rememberSet(!remember)}
+            >
+              تذكرني
+            </B>
+          )}
+          <B
+            solid
+            on={submit}
+            disabled={
+              (reg && closed) ||
+              ((reg || reset) && (!challenge || v.code?.length !== 6))
+            }
+          >
+            {mode}
+          </B>
+          {!!google && !reset && (
+            <B
+              on={async () => {
+                const result = await api("/google/native", {
+                  idToken: await identity(),
+                });
+                if (result.signup) {
+                  if (closed) throw Error("التسجيل مغلق مؤقتًا");
+                  switchTo("إنشاء حساب");
+                  set({ gender: "male", email: result.email });
+                  Alert.alert(
+                    "أكمل إنشاء حسابك ثم اربط Google من إعدادات الحساب",
+                  );
+                  return;
+                }
+                await login(result);
+              }}
+            >
+              الدخول باستخدام Google
+            </B>
+          )}
+          <Row>
+            {["دخول", "إنشاء حساب", "استعادة"]
+              .filter((m) => m !== mode && (!closed || m !== "إنشاء حساب"))
+              .map((m) => (
+                <B key={m} on={() => switchTo(m)}>
+                  {m === "استعادة" ? "نسيت كلمة المرور؟" : m}
                 </B>
               ))}
-            </Row>
-          </>
-        )}
-        {(reg || reset) && (
-          <>
-            {field("email", "البريد الإلكتروني")}
-            <B on={send}>إرسال رمز التحقق</B>
-            {field("code", "رمز التحقق")}
-          </>
-        )}
-        {field("password", reset ? "كلمة المرور الجديدة" : "كلمة المرور", true)}
-        <B solid on={submit} disabled={(reg || reset) && !challenge}>
-          {mode}
-        </B>
-        {!!google && !reset && (
-          <B
-            on={async () => {
-              const result = await api("/google/native", {
-                idToken: await identity(),
-              });
-              if (result.signup) {
-                switchTo("إنشاء حساب");
-                set({ gender: "male", email: result.email });
-                Alert.alert(
-                  "أكمل إنشاء حسابك ثم اربط Google من إعدادات الحساب",
-                );
-                return;
-              }
-              await login(result);
-            }}
-          >
-            الدخول باستخدام Google
+          </Row>
+        </Card>
+      )}
+      <Row>
+        {[
+          ["about", "عن المنصة وآداب المشاركة"],
+          ["privacy", "سياسة الخصوصية"],
+          ["terms", "شروط الاستخدام"],
+        ].map(([page, title]) => (
+          <B key={page} on={() => open(site + "/" + page + ".html")}>
+            {title}
           </B>
-        )}
-        <Row>
-          {["دخول", "إنشاء حساب", "استعادة"]
-            .filter((m) => m !== mode)
-            .map((m) => (
-              <B key={m} on={() => switchTo(m)}>
-                {m === "استعادة" ? "نسيت كلمة المرور؟" : m}
-              </B>
-            ))}
-        </Row>
-      </Card>
+        ))}
+      </Row>
     </View>
   );
 }
 function Menu() {
-  const { go, user, logout, theme, api, english, language } = useApp();
+  const { go, user, logout, theme, api, english, language, persistent } =
+    useApp();
   return (
     <>
       <Card>
@@ -223,7 +384,7 @@ function Menu() {
           </B>
         ))}
       </Row>
-      {enabled && (
+      {enabled && persistent && (
         <B
           icon="bell"
           on={async () => {
@@ -260,18 +421,28 @@ export default function App() {
     [problem, problemSet] = useState(""),
     [stack, nav] = useState([home]),
     [rev, bump] = useState(0),
-    [hub, h] = useState(null);
+    [hub, h] = useState(null),
+    [flags, settings] = useState({}),
+    [menu, sheet] = useState(false);
   const token = auth?.token,
     user = auth?.user,
     active = useRef(null);
   const route = stack[stack.length - 1],
-    go = (name, args = {}) => nav((s) => [...s, { ...args, name }]),
+    go = (name, args = {}) => {
+      sheet(false);
+      nav((s) => [...s, { ...args, name }]);
+    },
     back = () => nav((s) => (s.length > 1 ? s.slice(0, -1) : [home])),
-    tab = (name) => nav(name === home.name ? [home] : [home, { name }]);
+    tab = (name) => {
+      sheet(name === "المزيد");
+      if (name !== "المزيد")
+        nav(name === home.name ? [home] : [home, { name }]);
+    };
   const refresh = () => bump((x) => x + 1);
   const reset = useCallback(async (old) => {
     if (old !== active.current) return;
     active.current = null;
+    sheet(false);
     setAuth(null);
     h(null);
     nav([home]);
@@ -281,13 +452,14 @@ export default function App() {
     () => client(token, (old) => reset(old).catch(fail)),
     [token, reset],
   );
-  async function login({ token, ...user }) {
+  async function login({ token, ...user }, persistent = true) {
     if (!token || !user.id) throw Error("تعذّر تثبيت الجلسة");
-    await Secure.setItemAsync(key, token, {
-      keychainAccessible: Secure.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
-    });
+    if (persistent)
+      await Secure.setItemAsync(key, token, {
+        keychainAccessible: Secure.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+      });
     active.current = token;
-    setAuth({ user, token });
+    setAuth({ user, token, persistent });
   }
   async function restore() {
     problemSet("");
@@ -297,7 +469,7 @@ export default function App() {
         const { user } = await client(t)("/auth/me");
         if (user) {
           active.current = t;
-          setAuth({ token: t, user });
+          setAuth({ token: t, user, persistent: true });
         } else await clear();
       }
       start(true);
@@ -309,20 +481,53 @@ export default function App() {
     Secure.getItemAsync("language")
       .then((v) => setEnglish(v === "en"))
       .catch(() => {});
+    Secure.getItemAsync("theme")
+      .then((x) => {
+        if (x) theme(x === "dark");
+      })
+      .catch(() => {});
     restore();
+    client()("/visit", {}).catch(() => {});
   }, []);
   useEffect(() => {
-    let live = true;
-    if (token)
-      api("/hub")
-        .then((d) => {
+    let live = true,
+      busy = false;
+    async function sync() {
+      if (busy) return;
+      busy = true;
+      try {
+        const f = await api("/availability");
+        if (!live) return;
+        settings(f);
+        if (token && (!f.maintenance || user?.isMainAdmin)) {
+          const d = await api("/hub");
           if (live) h(d);
-        })
-        .catch(() => {});
+        }
+      } catch {
+      } finally {
+        busy = false;
+      }
+    }
+    sync();
+    const t = setInterval(() => {
+      if (AppState.currentState === "active") sync();
+    }, 45000);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") sync();
+    });
     return () => {
       live = false;
+      clearInterval(t);
+      sub.remove();
     };
-  }, [token, rev]);
+  }, [api, rev, user?.isMainAdmin]);
+  useEffect(() => {
+    if (token && auth?.persistent)
+      return watchNotifications(() => {
+        tab("الرسائل");
+        refresh();
+      });
+  }, [token]);
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
       if (stack.length < 2) return false;
@@ -338,6 +543,8 @@ export default function App() {
   const context = {
     user,
     token,
+    flags,
+    persistent: auth?.persistent,
     c,
     api,
     go,
@@ -352,12 +559,16 @@ export default function App() {
       await Secure.setItemAsync("language", english ? "ar" : "en");
       setEnglish(!english);
     },
-    theme: () => theme(c === light),
+    theme: async () => {
+      await Secure.setItemAsync("theme", c === light ? "dark" : "light");
+      theme(c === light);
+    },
     logout,
     update: (u) =>
       setAuth((a) => (a && a.token === token ? { ...a, user: u } : a)),
   };
-  const name = route.name;
+  const name = route.name,
+    maintenance = flags.maintenance && user && !user.isMainAdmin;
   return (
     <SafeAreaProvider>
       <Context.Provider value={context}>
@@ -365,7 +576,7 @@ export default function App() {
           style={{ flex: 1, backgroundColor: c.bg, direction: "ltr" }}
         >
           <StatusBar barStyle={c === dark ? "light-content" : "dark-content"} />
-          {user && (
+          {user && !maintenance && (
             <Row
               style={{
                 paddingHorizontal: 14,
@@ -412,41 +623,98 @@ export default function App() {
             style={{ flex: 1 }}
             behavior={Platform.OS === "ios" ? "padding" : undefined}
           >
-            <ScrollView
-              key={[user?.id, stack.length, name, route.id].join(":")}
-              keyboardShouldPersistTaps="handled"
-              refreshControl={
-                user ? (
-                  <RefreshControl refreshing={false} onRefresh={refresh} />
-                ) : undefined
-              }
-              contentContainerStyle={{
-                padding: 15,
-                gap: 14,
-                paddingBottom: 45,
-                maxWidth: 760,
-                width: "100%",
-                alignSelf: "center",
-              }}
-            >
-              {problem ? (
-                <B on={restore}>تعذّر استعادة الجلسة • أعد المحاولة</B>
-              ) : !ready || (!fonts && !err) ? (
-                <ActivityIndicator />
-              ) : !user ? (
-                <Auth login={login} />
-              ) : name === "المزيد" ? (
-                <Menu />
-              ) : (
-                <>
-                  <Community />
-                  <Learn />
-                  <Manage />
-                </>
-              )}
-            </ScrollView>
+            {maintenance ? (
+              <Card>
+                <T title>المنصة قيد الصيانة</T>
+                <B on={refresh}>إعادة المحاولة</B>
+                <B on={() => logout(false)}>تسجيل الخروج</B>
+              </Card>
+            ) : user && name === "محادثة" ? (
+              <View
+                key={[user.id, route.id, route.group].join(":")}
+                style={{ flex: 1, gap: 8, padding: 10 }}
+              >
+                <Community />
+              </View>
+            ) : (
+              <ScrollView
+                key={[user?.id, stack.length, name, route.id].join(":")}
+                keyboardShouldPersistTaps="handled"
+                refreshControl={
+                  user ? (
+                    <RefreshControl refreshing={false} onRefresh={refresh} />
+                  ) : undefined
+                }
+                contentContainerStyle={{
+                  padding: 15,
+                  gap: 14,
+                  paddingBottom: 45,
+                  maxWidth: 760,
+                  width: "100%",
+                  alignSelf: "center",
+                }}
+              >
+                {problem ? (
+                  <B on={restore}>تعذّر استعادة الجلسة • أعد المحاولة</B>
+                ) : !ready || (!fonts && !err) ? (
+                  <ActivityIndicator />
+                ) : !user ? (
+                  <Auth login={login} />
+                ) : name === "المزيد" ? (
+                  <Menu />
+                ) : (
+                  <>
+                    <Community />
+                    <Learn />
+                    <Manage />
+                  </>
+                )}
+              </ScrollView>
+            )}
           </KeyboardAvoidingView>
-          {user && (
+          {!!user && !maintenance && (
+            <Modal
+              visible={menu}
+              animationType="slide"
+              transparent
+              onRequestClose={() => sheet(false)}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: "flex-end",
+                  backgroundColor: "#0006",
+                }}
+              >
+                <Pressable
+                  style={{ flex: 1 }}
+                  accessibilityLabel="إغلاق"
+                  onPress={() => sheet(false)}
+                />
+                <View
+                  style={{
+                    maxHeight: "82%",
+                    backgroundColor: c.card,
+                    borderTopLeftRadius: 24,
+                    borderTopRightRadius: 24,
+                    padding: 15,
+                    paddingBottom: 32,
+                  }}
+                >
+                  <Row>
+                    <B icon="x" label="إغلاق" on={() => sheet(false)} />
+                    <T title>{label(english, "المزيد")}</T>
+                  </Row>
+                  <ScrollView
+                    contentContainerStyle={{ gap: 12, paddingTop: 10 }}
+                  >
+                    <Menu />
+                  </ScrollView>
+                </View>
+              </View>
+            </Modal>
+          )}
+          {user && !maintenance && name !== "محادثة" && (
             <Row
               style={{
                 backgroundColor: c.card,
@@ -460,6 +728,9 @@ export default function App() {
                 <Pressable
                   key={n}
                   accessibilityRole="tab"
+                  accessibilityState={{
+                    selected: menu ? n === "المزيد" : name === n,
+                  }}
                   onPress={() => tab(n)}
                   style={{ flex: 1, alignItems: "center" }}
                 >
@@ -467,29 +738,20 @@ export default function App() {
                     style={{
                       padding: 7,
                       borderRadius: 14,
-                      backgroundColor:
-                        n === "إضافة" ? c.accent : name === n ? c.soft : c.card,
+                      backgroundColor: (menu ? n === "المزيد" : name === n)
+                        ? c.soft
+                        : c.card,
                     }}
                   >
                     <Icon
-                      color={n === "إضافة" ? c.contrast : c.accent}
+                      color={
+                        (menu ? n === "المزيد" : name === n)
+                          ? c.accent
+                          : c.muted
+                      }
                       size={22}
                       name={i}
                     />
-                    {n === "التنبيهات" &&
-                      hub?.alerts.some((a) => !hub.seen || a.at > hub.seen) && (
-                        <View
-                          style={{
-                            position: "absolute",
-                            top: 2,
-                            right: 1,
-                            width: 10,
-                            height: 10,
-                            borderRadius: 6,
-                            backgroundColor: "#ffba08",
-                          }}
-                        />
-                      )}
                   </View>
                   <T
                     small

@@ -86,3 +86,63 @@ function mediaSource(item, token) {
 }
 module.exports = { site, api, client, attachment, attempt, mediaSource };
 // نهاية عقد الاتصال
+
+// مسارات المشاركة الداخلية محصورة في روابط الموقع نفسه.
+function sharedRoute(text) {
+  const url = text?.trim();
+  if (!url?.startsWith(site + "/")) return null;
+  const path = url.slice(site.length);
+  const m =
+    /^\/(benefit\/|home\?story=|library\/|sessions\/|tests\/|profile\/)([1-9]\d*)$/.exec(
+      path,
+    );
+  if (!m || !Number.isSafeInteger(+m[2])) return null;
+  return {
+    name: {
+      "benefit/": "التعليقات",
+      "home?story=": "القصص",
+      "library/": "تفاصيل الكتاب",
+      "sessions/": "تفاصيل المجلس",
+      "tests/": "الاختبار",
+      "profile/": "الملف",
+    }[m[1]],
+    id: +m[2],
+  };
+}
+function storyList(groups, blocked = [], now = Date.now()) {
+  return groups
+    .filter((g) => !blocked.some((b) => b.id === g.user.id))
+    .flatMap((g) =>
+      [...g.stories]
+        .reverse()
+        .filter((s) => Date.parse(s.expiresAt) > now)
+        .map((s) => ({ ...s, user: g.user })),
+    );
+}
+function inbox(groups, peers, q, blocked = []) {
+  const term = q.trim().toLowerCase();
+  return [
+    ...groups.map((g) => ({ ...g, group: true })),
+    ...peers
+      .filter((p) => !blocked.some((b) => b.id === p.id))
+      .map((p) => ({ ...p, group: false })),
+  ]
+    .filter((r) =>
+      [r.name, r.description, r.displayName, r.username]
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
+    )
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
+}
+function catalog(rows, books, term, filter) {
+  return rows.filter(
+    (x) =>
+      (!filter || (books ? x.category : x.kind) === filter) &&
+      [x.title, x.author, x.scholar, x.category, x.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
+  );
+}
+Object.assign(module.exports, { sharedRoute, storyList, inbox, catalog });

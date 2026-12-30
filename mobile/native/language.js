@@ -1,5 +1,29 @@
 // مصطلحات التنقل والحقول فقط. لا نترجم نصوص الأعضاء.
 const en = {
+  تذكرني: "Remember me",
+  "شروط الاستخدام": "Terms of service",
+  "سياسة الخصوصية": "Privacy policy",
+  "عن المنصة وآداب المشاركة": "About and guidelines",
+  "تفاصيل الكتاب": "Book details",
+  "تفاصيل المجلس": "Session details",
+  التفاصيل: "Details",
+  مباشر: "Live",
+  مسجّل: "Recorded",
+  "إعادة الاختبار": "Try again",
+  "البحث في الأسئلة والإجابات": "Search questions and answers",
+  "لا نتائج • مسح البحث": "No matches • Reset",
+  "اكتب رسالة…": "Message…",
+  "ابحث في الرسائل والحلقات": "Search inbox",
+  إغلاق: "Close",
+  التالي: "Next",
+  السابق: "Previous",
+  "إيقاف مؤقت": "Pause",
+  متابعة: "Resume",
+  "عرض القصة": "View story",
+  المشاهدون: "Viewers",
+  "إلغاء التثبيت": "Unpin",
+  تثبيت: "Pin",
+
   "مجتمع طلبة العلم": "Tollab Al3ilm",
   الرئيسية: "Home",
   الرسائل: "Inbox",
@@ -108,3 +132,57 @@ export const label = (english, key) =>
   english && typeof key === "string" && Object.hasOwn(en, key.trim())
     ? en[key.trim()]
     : key;
+
+// نصوص الترحيب من قاموس الموقع.
+export const landing = {
+  heroTitleLine1: [
+    "A quiet majlis for seekers of knowledge,",
+    "مجلس هادئ لطلاب العلم،",
+  ],
+  heroTitleLine2: [
+    "grounded in the Salafi methodology.",
+    "على منهج السلف الصالح.",
+  ],
+  heroBody: [
+    "A gathering place for students of Islamic law from around the world — to study authentic books, attend scholarly sittings, and benefit one another upon what the Prophet ﷺ and his Companions were upon.",
+    "ملتقى لطلاب العلم الشرعي من شتى البلاد — لقراءة الكتب المعتمدة، وحضور المجالس العلمية، والاستفادة بعضهم من بعض على ما كان عليه النبي ﷺ وأصحابه الكرام.",
+  ],
+  enterMajlis: ["Enter the majlis", "ادخل المجلس"],
+  iHaveAccount: ["I have an account", "لديّ حساب"],
+  featuresHeading: ["What you will find here", "ما تجده هنا"],
+  "feature.libraryTitle": [
+    "A library of beneficial books",
+    "مكتبة من الكتب النافعة",
+  ],
+  "feature.libraryBody": [
+    "Classical works of Aqeedah, Hadith, Tafsir, and Fiqh — available to read and download.",
+    "كتب أصيلة في العقيدة والحديث والتفسير والفقه — للقراءة والتحميل.",
+  ],
+  "feature.sittingsTitle": ["Live & recorded sittings", "مجالس مباشرة ومسجّلة"],
+  "feature.sittingsBody": [
+    "Attend scholarly halaqahs as they happen, or revisit recorded explanations on your time.",
+    "احضر الحلقات العلمية وقت بثّها، أو راجع شروحها المسجّلة في وقت يناسبك.",
+  ],
+  "feature.halaqahTitle": [
+    "Brothers' & sisters' halaqahs",
+    "حلقات للإخوة وحلقات للأخوات",
+  ],
+  "feature.halaqahBody": [
+    "Quiet, focused chat circles for sincere companionship in seeking knowledge.",
+    "مجالس نقاش هادئة وصحبة صادقة في طلب العلم.",
+  ],
+  "feature.testsTitle": [
+    "Tests & Competitions in all sciences",
+    "اختبارات ومسابقات في سائر العلوم",
+  ],
+  "feature.testsBody": [
+    "Test your understanding of Aqeedah, Fiqh, and Hadith with carefully written multiple-choice questions and explanations.",
+    "اختبر فهمك في العقيدة والفقه والحديث بأسئلة اختيار من متعدد مكتوبة بعناية مع شرح الإجابات.",
+  ],
+  quote: [
+    "“Whoever takes a path in pursuit of knowledge, Allah will make easy for him a path to Paradise.”",
+    "«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة».",
+  ],
+  quoteSource: ["— Sahih Muslim", "— صحيح مسلم"],
+  beginJourney: ["Begin the journey", "ابدأ المسير"],
+};

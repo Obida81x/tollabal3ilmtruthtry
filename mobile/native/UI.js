@@ -23,23 +23,23 @@ export const Context = React.createContext(null);
 export const useApp = () => useContext(Context);
 export const light = {
   bg: "#fcfbf8",
-  ink: "#143632",
+  ink: "#0d2b29",
   card: "#ffffff",
-  line: "#dce7e4",
+  line: "#dee8e5",
   accent: "#00524c",
   soft: "#e9f2ef",
-  muted: "#566e69",
+  muted: "#4e6561",
   contrast: "#fff",
 };
 export const dark = {
-  bg: "#091a19",
-  ink: "#f4f8f6",
-  card: "#122724",
-  line: "#25423e",
-  accent: "#7ae1cb",
-  soft: "#193a34",
-  muted: "#abc6c1",
-  contrast: "#062620",
+  bg: "#0a1a19",
+  ink: "#faf6f0",
+  card: "#122624",
+  line: "#253c39",
+  accent: "#7ae1c9",
+  soft: "#253c39",
+  muted: "#b1c3bf",
+  contrast: "#0a1a19",
 };
 export function T({ children, title, small, style, ...props }) {
   const { c, english } = useApp();
@@ -62,11 +62,12 @@ export function T({ children, title, small, style, ...props }) {
   );
 }
 export function Row({ children, style }) {
+  const { english } = useApp();
   return (
     <View
       style={[
         {
-          flexDirection: "row-reverse",
+          flexDirection: english ? "row" : "row-reverse",
           flexWrap: "wrap",
           alignItems: "center",
           gap: 8,
@@ -88,7 +89,7 @@ export function Card({ children, style }) {
           gap: 10,
           borderWidth: 1,
           borderColor: c.line,
-          borderRadius: 21,
+          borderRadius: 18,
           backgroundColor: c.card,
         },
         style,
@@ -118,7 +119,8 @@ export function B({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label || String(children || icon)}
+      accessibilityLabel={String(translate(english, label || children || icon))}
+      accessibilityState={{ disabled: !!disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={async () => {
         if (lock.current) return;
@@ -141,7 +143,7 @@ export function B({
           minHeight: 44,
           paddingHorizontal: 12,
           paddingVertical: 6,
-          flexDirection: "row-reverse",
+          flexDirection: english ? "row" : "row-reverse",
           alignItems: "center",
           justifyContent: "center",
           gap: 7,
@@ -190,7 +192,12 @@ export function Input({
       keyboardType={keyboard}
       secureTextEntry={secret}
       value={String(value ?? "")}
-      onChangeText={set}
+      onChangeText={
+        keyboard === "numeric"
+          ? (v) =>
+              set(v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15)))
+          : set
+      }
       multiline={multi}
       style={{
         fontFamily: "Cairo",
@@ -201,7 +208,8 @@ export function Input({
         backgroundColor: c.bg,
         borderWidth: 1,
         borderColor: c.line,
-        minHeight: multi ? 88 : 50,
+        minHeight: multi ? 65 : 50,
+        maxHeight: multi ? 140 : undefined,
         borderRadius: 14,
       }}
       {...props}
@@ -235,7 +243,10 @@ export function Person({ user, note }) {
         <Avatar user={user} />
         <View style={{ flex: 1 }}>
           <T style={{ fontFamily: "CairoBold" }}>
-            {user.displayName} {hub?.badges?.[user.id] ? " ✓" : ""}
+            {user.displayName}{" "}
+            {{ scholar: "✓ شيخ موثّق", official: "✓ رسمي" }[
+              hub?.badges?.[user.id]
+            ] || ""}
           </T>
           <T small>{note || "@" + user.username}</T>
         </View>
@@ -255,7 +266,7 @@ export function open(url) {
 }
 export const date = (x) => (x ? new Date(x).toLocaleString("ar") : "");
 // بداية جلب البيانات. نتجاهل الرد المتأخر بعد تغيير الشاشة أو المستخدم.
-export function Load({ path, children, poll = 0 }) {
+export function Load({ path, children, poll = 0, quiet = false }) {
   const { api, rev, c } = useApp(),
     [state, set] = useState({}),
     [retry, retryNow] = useState(0);
@@ -269,7 +280,12 @@ export function Load({ path, children, poll = 0 }) {
         const data = await api(path);
         if (live) set({ path, data });
       } catch (e) {
-        if (live) set({ path, error: e.message });
+        if (live)
+          set((prev) =>
+            poll && prev.path === path && prev.data
+              ? { ...prev, offline: true }
+              : { path, error: e.message },
+          );
       } finally {
         busy = false;
       }
@@ -294,16 +310,24 @@ export function Load({ path, children, poll = 0 }) {
     );
   return (
     <>
-      {Array.isArray(state.data) && !state.data.length && (
+      {!quiet && Array.isArray(state.data) && !state.data.length && (
         <T small>لا توجد عناصر حاليًا</T>
+      )}
+      {state.offline && (
+        <B on={() => retryNow(retry + 1)}>تعذر التحديث • إعادة المحاولة</B>
       )}
       {children(state.data)}
     </>
   );
 }
 // نهاية جلب البيانات
-function Video({ src }) {
+function Video({ src, onEnd }) {
   const player = useVideoPlayer(src);
+  useEffect(() => {
+    if (!onEnd) return;
+    const listener = player.addListener("playToEnd", onEnd);
+    return () => listener.remove();
+  }, [player, onEnd]);
   return (
     <VideoView
       player={player}
@@ -312,9 +336,12 @@ function Video({ src }) {
     />
   );
 }
-function Voice({ src }) {
+function Voice({ src, onEnd }) {
   const player = Audio.useAudioPlayer(src),
     status = Audio.useAudioPlayerStatus(player);
+  useEffect(() => {
+    if (status.didJustFinish) onEnd?.();
+  }, [status.didJustFinish]);
   return (
     <B
       icon={status.playing ? "pause" : "play"}
@@ -331,7 +358,7 @@ function Voice({ src }) {
     </B>
   );
 }
-export function Media({ item }) {
+export function Media({ item, onEnd }) {
   const { token } = useApp(),
     src = mediaSource(item, token);
   if (!src) return null;
@@ -340,9 +367,9 @@ export function Media({ item }) {
       ? item.mime?.startsWith("audio")
       : item.audioUrl && !item.imageUrl
   )
-    return <Voice src={src} />;
+    return <Voice src={src} onEnd={onEnd} />;
   if (item.assetId ? item.mime?.startsWith("video") : item.videoUrl)
-    return <Video src={src} />;
+    return <Video src={src} onEnd={onEnd} />;
   return (
     <>
       <Image
@@ -385,7 +412,8 @@ export function Compose({
   done,
   send = "نشر",
 }) {
-  const { api, refresh } = useApp(),
+  const { api, refresh, user } = useApp(),
+    [sending, busy] = useState(false),
     [content, set] = useState(initial),
     [file, attach] = useState(null);
   const rec = Audio.useAudioRecorder(Audio.RecordingPresets.HIGH_QUALITY),
@@ -417,17 +445,36 @@ export function Compose({
   }
   return (
     <Card>
-      <Input
-        multi
-        value={content}
-        set={set}
-        hint={hint}
-        maxLength={room ? 1000 : path === "/stories" ? 500 : 2000}
-      />
+      <Row style={{ alignItems: "flex-start" }}>
+        {path === "/posts" && <Avatar user={user} />}
+        <View style={{ flex: 1 }}>
+          <Input
+            editable={!sending}
+            multi
+            value={content}
+            set={set}
+            hint={hint}
+            maxLength={room ? 1000 : path === "/stories" ? 500 : 2000}
+          />
+        </View>
+      </Row>
       {file && (
-        <B icon="x" on={() => attach(null)}>
-          {file.name}
-        </B>
+        <>
+          {file.type.startsWith("image") ? (
+            <Image
+              source={{ uri: file.uri }}
+              style={{ height: 140, borderRadius: 12 }}
+              resizeMode="contain"
+            />
+          ) : file.type.startsWith("audio") ? (
+            <Voice src={{ uri: file.uri }} />
+          ) : (
+            <Video src={{ uri: file.uri }} />
+          )}
+          <B disabled={sending || recording} icon="x" on={() => attach(null)}>
+            {file.name}
+          </B>
+        </>
       )}
       <Row>
         {!plain && (
@@ -435,15 +482,22 @@ export function Compose({
             <B
               label="إرفاق"
               icon="image"
-              disabled={recording}
+              disabled={recording || sending}
               on={async () => {
                 const f = await pick();
                 if (f) attach(f);
               }}
             />
-            <B label="التسجيل" icon={recording ? "square" : "mic"} on={voice}>
-              {recording ? "إيقاف" : null}
-            </B>
+            {(path !== "/posts" || user.gender === "male") && (
+              <B
+                disabled={sending}
+                label="التسجيل"
+                icon={recording ? "square" : "mic"}
+                on={voice}
+              >
+                {recording ? "إيقاف" : null}
+              </B>
+            )}
           </>
         )}
         <B
@@ -452,17 +506,22 @@ export function Compose({
           style={{ flex: 1 }}
           disabled={recording || (!content.trim() && !file)}
           on={async () => {
-            const media = attachment(await upload(api, file, room), room);
-            await api(path, {
-              content:
-                content.trim() ||
-                (file?.type.startsWith("audio") ? "رسالة صوتية" : "مرفق"),
-              ...media,
-            });
-            set("");
-            attach(null);
-            refresh();
-            done?.();
+            busy(true);
+            try {
+              const media = attachment(await upload(api, file, room), room);
+              await api(path, {
+                content:
+                  content.trim() ||
+                  (file?.type.startsWith("audio") ? "رسالة صوتية" : "مرفق"),
+                ...media,
+              });
+              set("");
+              attach(null);
+              refresh();
+              done?.();
+            } finally {
+              busy(false);
+            }
           }}
         >
           {send}
