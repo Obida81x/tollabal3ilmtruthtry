@@ -29,6 +29,11 @@ window.addEventListener("appinstalled", () => {
 export default function DownloadPage() {
   const { lang, t } = useTranslation(),
     ar = lang === "ar";
+  // نعرض خطوات آيفون أولاً على أجهزة Apple ولا نعرض عليها ملف أندرويد.
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & {standalone?: boolean}).standalone === true;
   const [stores, set] = useState<Store[]>([]);
   const [install, update] = useState(pending);
   useSEO({
@@ -82,7 +87,8 @@ export default function DownloadPage() {
           </p>
         </div>
       </section>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+      <div className={apple ? "mt-5 grid gap-4" : "mt-5 grid gap-4 sm:grid-cols-2"}>
+        {!apple && (
         <section className="rounded-2xl border bg-card p-6 space-y-4">
           <h2 className="flex gap-2 items-center text-xl font-bold">
             <Smartphone /> Android
@@ -104,34 +110,45 @@ export default function DownloadPage() {
           <a className="text-sm underline" href="/Tollab.apk.sha256?v=6">
             SHA-256
           </a>
-        </section>
-        <section className="rounded-2xl border bg-card p-6 space-y-4">
+        </section>)}
+        <section className="rounded-2xl border bg-card p-6 space-y-4" id="iphone">
           <h2 className="flex gap-2 items-center text-xl font-bold">
             <Share /> iPhone & iPad
           </h2>
-          <p className="text-muted-foreground text-sm">
-            {ar ? "تطبيق الويب عبر Safari" : "Web app via Safari"}
+          {apple && standalone ? (
+            <p>{ar ? "أنت تستخدم تطبيق الويب الآن." : "You’re using the web app."}</p>
+          ) : (
+            <>
+              <p className="text-muted-foreground text-sm">
+                {ar ? "أضف تطبيق الويب مجانًا من Safari واستخدم حسابك الحالي." : "Add the free web app in Safari and use your existing account."}
+              </p>
+              <ol className="space-y-3 list-decimal ps-5">
+                {(ar ? [
+                  "افتح هذه الصفحة على آيفون أو آيباد في Safari.",
+                  "اضغط «مشاركة» (مربع بسهم للأعلى). إذا لم يظهر، افتح قائمة المزيد أولًا.",
+                  "اختر «إضافة إلى الشاشة الرئيسية». إذا لم تجدها، اضغط «تعديل الإجراءات» وأضفها.",
+                  "فعّل «فتح كتطبيق ويب» إذا ظهر، واضغط «إضافة».",
+                  "افتح أيقونة «طلبة العلم» وسجّل الدخول بحسابك."
+                ] : [
+                  "Open this page in Safari on your iPhone or iPad.",
+                  "Tap Share (the square with an up arrow). Open More first if needed.",
+                  "Choose Add to Home Screen. If missing, add it under Edit Actions.",
+                  "Turn on Open as Web App if shown, then tap Add.",
+                  "Open Tollab from your Home Screen and sign in."
+                ]).map(step => <li key={step}>{step}</li>)}
+              </ol>
+            </>
+          )}
+          <Button asChild className="w-full">
+            <Link href="/">{ar ? "فتح مجتمع طلبة العلم" : "Open Tollab"}</Link>
+          </Button>
+          <p className="text-xs text-muted-foreground leading-6">
+            {ar ? "إشعارات الخلفية غير متاحة حاليًا في نسخة الويب على آيفون." : "Background notifications aren’t available yet in the iPhone web app."}
           </p>
-          <ol className="space-y-3 list-decimal ps-5">
-            {(ar
-              ? [
-                  "افتح هذه الصفحة في Safari.",
-                  "اضغط على مشاركة ثم إضافة إلى الشاشة الرئيسية.",
-                  "فعّل «فتح كتطبيق ويب» إذا ظهر، ثم اضغط إضافة.",
-                ]
-              : [
-                  "Open this page in Safari.",
-                  "Tap Share, then Add to Home Screen.",
-                  "Enable Open as Web App if shown and tap Add.",
-                ]
-            ).map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ol>
         </section>
       </div>
       <div className="flex flex-wrap justify-center gap-3 my-6">
-        {install && (
+        {!apple && install && (
           <Button
             onClick={() => {
               void install.prompt();
