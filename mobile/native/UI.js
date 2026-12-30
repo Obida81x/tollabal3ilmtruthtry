@@ -1,0 +1,473 @@
+import React, { useState, useEffect, useContext, useRef } from "react";
+import {
+  Alert,
+  Text,
+  Pressable,
+  View,
+  Image,
+  TextInput,
+  ActivityIndicator,
+  ScrollView,
+  Linking,
+  Share,
+  AppState,
+} from "react-native";
+import { label as translate } from "./language";
+import Icon from "@expo/vector-icons/Feather";
+import * as Picker from "expo-image-picker";
+import * as Audio from "expo-audio";
+import { useVideoPlayer, VideoView } from "expo-video";
+import { attachment, mediaSource, site } from "./core";
+
+export const Context = React.createContext(null);
+export const useApp = () => useContext(Context);
+export const light = {
+  bg: "#fcfbf8",
+  ink: "#143632",
+  card: "#ffffff",
+  line: "#dce7e4",
+  accent: "#00524c",
+  soft: "#e9f2ef",
+  muted: "#566e69",
+  contrast: "#fff",
+};
+export const dark = {
+  bg: "#091a19",
+  ink: "#f4f8f6",
+  card: "#122724",
+  line: "#25423e",
+  accent: "#7ae1cb",
+  soft: "#193a34",
+  muted: "#abc6c1",
+  contrast: "#062620",
+};
+export function T({ children, title, small, style, ...props }) {
+  const { c, english } = useApp();
+  return (
+    <Text
+      {...props}
+      style={[
+        {
+          fontFamily: title ? "CairoBold" : "Cairo",
+          color: small ? c.muted : c.ink,
+          fontSize: title ? 19 : small ? 13 : 16,
+          textAlign: english ? "left" : "right",
+          writingDirection: english ? "ltr" : "rtl",
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+export function Row({ children, style }) {
+  return (
+    <View
+      style={[
+        {
+          flexDirection: "row-reverse",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 8,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+export function Card({ children, style }) {
+  const { c, english } = useApp();
+  return (
+    <View
+      style={[
+        {
+          padding: 15,
+          gap: 10,
+          borderWidth: 1,
+          borderColor: c.line,
+          borderRadius: 21,
+          backgroundColor: c.card,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+export function fail(e) {
+  Alert.alert("تعذّر إكمال العملية", e?.message || "تحقّق من اتصال الإنترنت");
+}
+export function B({
+  children,
+  icon,
+  on,
+  solid,
+  danger,
+  disabled,
+  style,
+  label,
+}) {
+  const { c, english } = useApp(),
+    [busy, set] = useState(false),
+    lock = useRef(false);
+  const color = danger ? "#cc4545" : solid ? c.contrast : c.accent;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label || String(children || icon)}
+      disabled={disabled || busy}
+      onPress={async () => {
+        if (lock.current) return;
+        lock.current = true;
+        set(true);
+        try {
+          await on?.();
+        } catch (e) {
+          fail(e);
+        } finally {
+          lock.current = false;
+          set(false);
+        }
+      }}
+      style={({ pressed }) => [
+        {
+          maxWidth: "100%",
+          borderRadius: 14,
+          backgroundColor: solid ? c.accent : c.soft,
+          minHeight: 44,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+          flexDirection: "row-reverse",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 7,
+          opacity: pressed || disabled ? 0.5 : 1,
+        },
+        style,
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={color} />
+      ) : icon ? (
+        <Icon name={icon} size={18} color={color} />
+      ) : null}
+      {children != null && (
+        <T
+          style={{
+            color,
+            fontFamily: "CairoBold",
+            fontSize: 14,
+            flexShrink: 1,
+          }}
+        >
+          {translate(english, children)}
+        </T>
+      )}
+    </Pressable>
+  );
+}
+export function Input({
+  value,
+  set,
+  hint,
+  multi,
+  secret,
+  keyboard = "default",
+  ...props
+}) {
+  const { c, english } = useApp();
+  return (
+    <TextInput
+      accessibilityLabel={translate(english, hint)}
+      placeholder={translate(english, hint)}
+      placeholderTextColor={c.muted}
+      autoCapitalize="none"
+      autoCorrect={false}
+      keyboardType={keyboard}
+      secureTextEntry={secret}
+      value={String(value ?? "")}
+      onChangeText={set}
+      multiline={multi}
+      style={{
+        fontFamily: "Cairo",
+        fontSize: 16,
+        textAlign: english ? "left" : "right",
+        color: c.ink,
+        padding: 12,
+        backgroundColor: c.bg,
+        borderWidth: 1,
+        borderColor: c.line,
+        minHeight: multi ? 88 : 50,
+        borderRadius: 14,
+      }}
+      {...props}
+    />
+  );
+}
+export function Avatar({ user, size = 42 }) {
+  const { c, english } = useApp(),
+    style = {
+      height: size,
+      width: size,
+      borderRadius: size / 2,
+      backgroundColor: c.soft,
+      alignItems: "center",
+      justifyContent: "center",
+    };
+  return /^https:\/\//.test(user?.avatarUrl) ? (
+    <Image source={{ uri: user.avatarUrl }} style={style} />
+  ) : (
+    <View style={style}>
+      <T title>{(user?.displayName || "ط").slice(0, 1)}</T>
+    </View>
+  );
+}
+export function Person({ user, note }) {
+  const { go, hub } = useApp();
+  if (!user) return null;
+  return (
+    <Pressable onPress={() => go("الملف", { id: user.id })}>
+      <Row>
+        <Avatar user={user} />
+        <View style={{ flex: 1 }}>
+          <T style={{ fontFamily: "CairoBold" }}>
+            {user.displayName} {hub?.badges?.[user.id] ? " ✓" : ""}
+          </T>
+          <T small>{note || "@" + user.username}</T>
+        </View>
+      </Row>
+    </Pressable>
+  );
+}
+export function confirm(title, on) {
+  Alert.alert(title, "", [
+    { text: "إلغاء", style: "cancel" },
+    { text: "تأكيد", onPress: () => Promise.resolve().then(on).catch(fail) },
+  ]);
+}
+export function open(url) {
+  if (!/^https:\/\//i.test(url)) throw Error("الرابط غير آمن");
+  return Linking.openURL(url);
+}
+export const date = (x) => (x ? new Date(x).toLocaleString("ar") : "");
+// بداية جلب البيانات. نتجاهل الرد المتأخر بعد تغيير الشاشة أو المستخدم.
+export function Load({ path, children, poll = 0 }) {
+  const { api, rev, c } = useApp(),
+    [state, set] = useState({}),
+    [retry, retryNow] = useState(0);
+  useEffect(() => {
+    let live = true,
+      busy = false;
+    async function read() {
+      if (busy) return;
+      busy = true;
+      try {
+        const data = await api(path);
+        if (live) set({ path, data });
+      } catch (e) {
+        if (live) set({ path, error: e.message });
+      } finally {
+        busy = false;
+      }
+    }
+    read();
+    const t =
+      poll &&
+      setInterval(() => {
+        if (AppState.currentState === "active") read();
+      }, poll);
+    return () => {
+      live = false;
+      if (t) clearInterval(t);
+    };
+  }, [path, rev, retry, api, poll]);
+  if (state.path !== path) return <ActivityIndicator color={c.accent} />;
+  if (state.error)
+    return (
+      <B on={() => retryNow(retry + 1)} icon="refresh-cw">
+        {state.error + " • إعادة المحاولة"}
+      </B>
+    );
+  return (
+    <>
+      {Array.isArray(state.data) && !state.data.length && (
+        <T small>لا توجد عناصر حاليًا</T>
+      )}
+      {children(state.data)}
+    </>
+  );
+}
+// نهاية جلب البيانات
+function Video({ src }) {
+  const player = useVideoPlayer(src);
+  return (
+    <VideoView
+      player={player}
+      style={{ width: "100%", height: 230 }}
+      nativeControls
+    />
+  );
+}
+function Voice({ src }) {
+  const player = Audio.useAudioPlayer(src),
+    status = Audio.useAudioPlayerStatus(player);
+  return (
+    <B
+      icon={status.playing ? "pause" : "play"}
+      on={async () => {
+        if (status.playing) player.pause();
+        else {
+          if (status.didJustFinish || status.currentTime >= status.duration)
+            await player.seekTo(0);
+          player.play();
+        }
+      }}
+    >
+      مقطع صوتي
+    </B>
+  );
+}
+export function Media({ item }) {
+  const { token } = useApp(),
+    src = mediaSource(item, token);
+  if (!src) return null;
+  if (
+    item.assetId
+      ? item.mime?.startsWith("audio")
+      : item.audioUrl && !item.imageUrl
+  )
+    return <Voice src={src} />;
+  if (item.assetId ? item.mime?.startsWith("video") : item.videoUrl)
+    return <Video src={src} />;
+  return (
+    <>
+      <Image
+        resizeMode="contain"
+        style={{ height: 220, width: "100%", borderRadius: 14 }}
+        source={src}
+      />
+      {item.audioUrl && <Voice src={{ uri: item.audioUrl }} />}
+    </>
+  );
+}
+export async function pick(onlyImage = false) {
+  const r = await Picker.launchImageLibraryAsync({
+    mediaTypes: onlyImage ? ["images"] : ["images", "videos"],
+    quality: 0.76,
+  });
+  if (r.canceled) return null;
+  const a = r.assets[0];
+  return {
+    uri: a.uri,
+    type: a.mimeType || (a.type === "video" ? "video/mp4" : "image/jpeg"),
+    name: a.fileName || "media",
+    size: a.fileSize,
+  };
+}
+export async function upload(api, file, room = false) {
+  if (!file) return null;
+  if (file.size > (room ? 4 : 50) * 1024 * 1024)
+    throw Error(room ? "حدّ المرفق 4 ميغابايت" : "حدّ المرفق 50 ميغابايت");
+  const form = new FormData();
+  form.append("file", { uri: file.uri, type: file.type, name: file.name });
+  return api(room ? "/room-media" : "/storage/uploads", form);
+}
+export function Compose({
+  path,
+  hint = "اكتب فائدة…",
+  initial = "",
+  room = false,
+  plain = false,
+  done,
+  send = "نشر",
+}) {
+  const { api, refresh } = useApp(),
+    [content, set] = useState(initial),
+    [file, attach] = useState(null);
+  const rec = Audio.useAudioRecorder(Audio.RecordingPresets.HIGH_QUALITY),
+    [recording, record] = useState(false);
+  useEffect(
+    () => () => {
+      Audio.setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    },
+    [],
+  );
+  async function voice() {
+    if (recording) {
+      await rec.stop();
+      record(false);
+      await Audio.setAudioModeAsync({ allowsRecording: false });
+      if (rec.uri)
+        attach({ uri: rec.uri, name: "voice.m4a", type: "audio/mp4" });
+      return;
+    }
+    if (!(await Audio.requestRecordingPermissionsAsync()).granted)
+      throw Error("اسمح باستخدام الميكروفون");
+    await Audio.setAudioModeAsync({
+      allowsRecording: true,
+      playsInSilentMode: true,
+    });
+    await rec.prepareToRecordAsync();
+    rec.record();
+    record(true);
+  }
+  return (
+    <Card>
+      <Input
+        multi
+        value={content}
+        set={set}
+        hint={hint}
+        maxLength={room ? 1000 : path === "/stories" ? 500 : 2000}
+      />
+      {file && (
+        <B icon="x" on={() => attach(null)}>
+          {file.name}
+        </B>
+      )}
+      <Row>
+        {!plain && (
+          <>
+            <B
+              label="إرفاق"
+              icon="image"
+              disabled={recording}
+              on={async () => {
+                const f = await pick();
+                if (f) attach(f);
+              }}
+            />
+            <B label="التسجيل" icon={recording ? "square" : "mic"} on={voice}>
+              {recording ? "إيقاف" : null}
+            </B>
+          </>
+        )}
+        <B
+          solid
+          icon="send"
+          style={{ flex: 1 }}
+          disabled={recording || (!content.trim() && !file)}
+          on={async () => {
+            const media = attachment(await upload(api, file, room), room);
+            await api(path, {
+              content:
+                content.trim() ||
+                (file?.type.startsWith("audio") ? "رسالة صوتية" : "مرفق"),
+              ...media,
+            });
+            set("");
+            attach(null);
+            refresh();
+            done?.();
+          }}
+        >
+          {send}
+        </B>
+      </Row>
+    </Card>
+  );
+}
