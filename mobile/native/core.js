@@ -1,7 +1,9 @@
 // بداية عقد الاتصال. لا ننقل رمز الجهاز إلى روابط الكتب أو خوادم الوسائط العامة.
-const site =
-  process.env.EXPO_PUBLIC_SITE_URL ||
-  "https://tollabal3ilmtruthtry-api-server.vercel.app";
+const demo = process.env.EXPO_PUBLIC_TOLLAB_DEMO === "1";
+const site = demo
+  ? "https://preview.invalid"
+  : process.env.EXPO_PUBLIC_SITE_URL ||
+    "https://tollabal3ilmtruthtry-api-server.vercel.app";
 if (!/^https:\/\/[a-z\d.-]+(:\d+)?$/i.test(site))
   throw Error("Invalid site origin");
 const api = site + "/api";
@@ -17,6 +19,7 @@ const label = {
 function client(token, expired) {
   return async (path, data, method = data === undefined ? "GET" : "POST") => {
     if (!/^\/[a-z][\w/-]*(\?[^#]*)?$/i.test(path)) throw Error("مسار غير صالح");
+    if (demo) return require("./demo").request(path, data, method);
     const file = data instanceof FormData;
     const headers = { Accept: "application/json" };
     if (token) headers.Authorization = "Bearer " + token;
@@ -146,3 +149,5 @@ function catalog(rows, books, term, filter) {
   );
 }
 Object.assign(module.exports, { sharedRoute, storyList, inbox, catalog });
+
+module.exports.demo = demo;

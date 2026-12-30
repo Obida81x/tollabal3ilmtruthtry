@@ -125,3 +125,32 @@ test("الجمع بين البحث وتصنيف الكتاب ونوع المجل
   assert.deepEqual(catalog(rows, false, "", "live"), [rows[0]]);
   assert.deepEqual(catalog(rows, false, "غائب", "live"), []);
 });
+test("النسخة التجريبية معزولة عن الشبكة والحسابات الحقيقية", async (t) => {
+  const saved = process.env.EXPO_PUBLIC_TOLLAB_DEMO;
+  const file = require.resolve("../core");
+  t.mock.method(global, "fetch", async () => {
+    assert.fail("Unexpected network access");
+  });
+  try {
+    process.env.EXPO_PUBLIC_TOLLAB_DEMO = "1";
+    delete require.cache[file];
+    const demo = require("../core");
+    assert.equal(demo.site, "https://preview.invalid");
+    const call = demo.client("sample");
+    const before = await call("/posts");
+    await call("/posts", { content: "نص تجريبي" });
+    assert.equal((await call("/posts")).length, before.length + 1);
+    await call("/direct/2", { content: "رسالة اختبار" });
+    assert.equal(
+      (await call("/direct/2")).messages.at(-1).content,
+      "رسالة اختبار",
+    );
+    assert.equal((await call("/tests/1/attempt", { answers: [0] })).score, 1);
+    await assert.rejects(call("/admin/users/2/active", { value: false }));
+    assert.equal(global.fetch.mock.callCount(), 0);
+  } finally {
+    delete require.cache[file];
+    if (saved === undefined) delete process.env.EXPO_PUBLIC_TOLLAB_DEMO;
+    else process.env.EXPO_PUBLIC_TOLLAB_DEMO = saved;
+  }
+});

@@ -1,3 +1,4 @@
+import { t } from "./language";
 import React, { useState, useEffect } from "react";
 import {
   View,
@@ -123,7 +124,7 @@ function Stories({ groups, owner, id }) {
     );
     return () => clearTimeout(t);
   }, [expires, now]);
-  if (pos < 0) return <T>انتهت القصة أو لم تعد متاحة</T>;
+  if (pos < 0) return <T>{t("انتهت القصة أو لم تعد متاحة")}</T>;
   return (
     <Story
       key={current}
@@ -212,7 +213,7 @@ function Story({ story, index, total, next, previous }) {
         />
         {mine && (
           <B icon="eye" on={() => toggle(!show)}>
-            المشاهدون
+            {t("المشاهدون")}
           </B>
         )}
         <B icon="chevron-left" label="التالي" on={next} />
@@ -221,9 +222,12 @@ function Story({ story, index, total, next, previous }) {
         <Load path={"/stories/" + story.id + "/views"}>
           {(rows) => (
             <>
-              <T title>المشاهدون • {rows.length}</T>
+              <T title>
+                {t("المشاهدون • ")}
+                {rows.length}
+              </T>
               {rows.map((u) => (
-                <B key={u.id} on={() => go("الملف", { id: u.id })}>
+                <B raw key={u.id} on={() => go("الملف", { id: u.id })}>
                   {u.name}
                 </B>
               ))}
@@ -311,7 +315,7 @@ function Conversations({ share }) {
                               <T small numberOfLines={1}>
                                 {r.group
                                   ? [
-                                      own ? "حلقة" : "للقراءة فقط",
+                                      own ? t("حلقة") : t("للقراءة فقط"),
                                       r.description,
                                       date(r.lastMessageAt),
                                     ]
@@ -340,7 +344,7 @@ function Conversations({ share }) {
                   })}
                 </Card>
               ) : (
-                <T>لا توجد محادثات مطابقة</T>
+                <T>{t("لا توجد محادثات مطابقة")}</T>
               );
             }}
           </Load>
@@ -412,10 +416,10 @@ function Thread({ group }) {
                       set(rows[0].id);
                     }}
                   >
-                    رسائل أقدم
+                    {t("رسائل أقدم")}
                   </B>
                 )}
-                {!rows.length && <T small>لا رسائل بعد</T>}
+                {!rows.length && <T small>{t("لا رسائل بعد")}</T>}
                 {rows
                   .filter((m) => !hub?.blocked?.some((b) => b.id === m.userId))
                   .map((m) => (
@@ -445,7 +449,7 @@ function Thread({ group }) {
                     set("");
                   }}
                 >
-                  أحدث الرسائل
+                  {t("أحدث الرسائل")}
                 </B>
               ) : writable ? (
                 <Compose
@@ -459,7 +463,7 @@ function Thread({ group }) {
                   }}
                 />
               ) : (
-                <T>للقراءة فقط</T>
+                <T>{t("للقراءة فقط")}</T>
               )}
             </>
           );
@@ -482,7 +486,7 @@ function Search() {
         onSubmitEditing={() => find(q.trim())}
       />
       <B solid on={() => find(q.trim())}>
-        بحث
+        {t("بحث")}
       </B>
       {user.isAdmin && (
         <Row>
@@ -522,7 +526,7 @@ function Search() {
                         })
                       }
                     >
-                      مراسلة
+                      {t("مراسلة")}
                     </B>
                   )}
               </Card>
@@ -543,6 +547,7 @@ export default function Community() {
     api,
     user,
     hub,
+    english,
     c,
   } = useApp();
   const [story, choose] = useState(!!initial),
@@ -555,16 +560,16 @@ export default function Community() {
         <>
           <ScrollView
             horizontal
-            style={{ transform: [{ scaleX: -1 }] }}
+            style={{ transform: [{ scaleX: english ? 1 : -1 }] }}
             contentContainerStyle={{ flexGrow: 1 }}
             showsHorizontalScrollIndicator={false}
           >
-            <View style={{ transform: [{ scaleX: -1 }] }}>
+            <View style={{ transform: [{ scaleX: english ? 1 : -1 }] }}>
               <Row style={{ flexWrap: "nowrap" }}>
                 <Pressable onPress={() => go("إضافة", { initial: " " })}>
                   <View style={{ alignItems: "center", gap: 4 }}>
                     <Avatar user={user} size={57} />
-                    <T small>+ أضف قصة</T>
+                    <T small>{t("+ أضف قصة")}</T>
                   </View>
                 </Pressable>
                 <Load path="/stories" quiet poll={60000}>
@@ -620,13 +625,13 @@ export default function Community() {
         <>
           <Row>
             <B on={() => choose(false)} solid={!story}>
-              منشور
+              {t("منشور")}
             </B>
             <B on={() => choose(true)} solid={story}>
-              قصة
+              {t("قصة")}
             </B>
           </Row>
-          {story && <T small>قصتك لمدة ٢٤ ساعة</T>}
+          {story && <T small>{t("قصتك لمدة ٢٤ ساعة")}</T>}
           <Compose
             key={String(story)}
             path={story ? "/stories" : "/posts"}
@@ -659,7 +664,7 @@ export default function Community() {
                       icon="flag"
                       on={() => go("بلاغ", { kind: "comment", id: m.id })}
                     >
-                      إبلاغ
+                      {t("إبلاغ")}
                     </B>
                   )}
                 </Card>
@@ -676,16 +681,16 @@ export default function Community() {
               icon="copy"
               on={async () => {
                 await Clipboard.setStringAsync(link);
-                Alert.alert("تم النسخ");
+                Alert.alert(t("تم النسخ"));
               }}
             >
-              نسخ
+              {t("نسخ")}
             </B>
             <B icon="share" on={() => Share.share({ message: link })}>
-              مشاركة
+              {t("مشاركة")}
             </B>
             {kind !== "story" && (
-              <B on={() => go("إضافة", { initial: link })}>إلى قصتي</B>
+              <B on={() => go("إضافة", { initial: link })}>{t("إلى قصتي")}</B>
             )}
           </Row>
           <Conversations share={link} />
@@ -705,21 +710,28 @@ export default function Community() {
               <Person user={u} />
               <T>{u.bio}</T>
               <T small>{u.country}</T>
-              {u.createdAt && <T small>انضم في {date(u.createdAt)}</T>}
+              {u.createdAt && (
+                <T small>
+                  {t("انضم في ")}
+                  {date(u.createdAt)}
+                </T>
+              )}
               {id === user.id ? (
                 <>
-                  <B on={() => go("تعديل الحساب")}>تعديل الحساب</B>
-                  <B on={() => go("منشوراتي")}>منشوراتي</B>
-                  <B on={() => go("إعدادات الحساب")}>إعدادات الحساب</B>
+                  <B on={() => go("تعديل الحساب")}>{t("تعديل الحساب")}</B>
+                  <B on={() => go("منشوراتي")}>{t("منشوراتي")}</B>
+                  <B on={() => go("إعدادات الحساب")}>{t("إعدادات الحساب")}</B>
                 </>
               ) : (
                 <>
                   {u.gender === user.gender && !blocked(id) && (
                     <B on={() => go("محادثة", { id, title: u.displayName })}>
-                      مراسلة
+                      {t("مراسلة")}
                     </B>
                   )}
-                  <B on={() => go("بلاغ", { id, kind: "user" })}>إبلاغ</B>
+                  <B on={() => go("بلاغ", { id, kind: "user" })}>
+                    {t("إبلاغ")}
+                  </B>
                   <B
                     danger
                     disabled={!hub}
@@ -747,7 +759,9 @@ export default function Community() {
                 <Post key={p.id} p={p} />
               ))}
               {d.next && (
-                <B on={() => go("منشوراتي", { before: d.next })}>الأقدم</B>
+                <B on={() => go("منشوراتي", { before: d.next })}>
+                  {t("الأقدم")}
+                </B>
               )}
             </>
           )}
@@ -756,7 +770,7 @@ export default function Community() {
     case "المحفوظات":
       return (
         <>
-          {!hub?.saved.length && <T>لا توجد محفوظات</T>}
+          {!hub?.saved.length && <T>{t("لا توجد محفوظات")}</T>}
           {hub?.saved.map((k) => (
             <Load key={k} path={"/posts/" + k}>
               {(p) => <Post p={p} />}
@@ -784,10 +798,10 @@ export default function Community() {
               await api("/hub/case", { target: id, kind, reason });
               refresh();
               back();
-              Alert.alert("أُرسل الطلب للمراجعة");
+              Alert.alert(t("أُرسل الطلب للمراجعة"));
             }}
           >
-            إرسال الطلب
+            {t("إرسال الطلب")}
           </B>
         </Card>
       );
@@ -803,9 +817,9 @@ export default function Community() {
                     refresh();
                   }}
                 >
-                  تحديد الكل كمقروء
+                  {t("تحديد الكل كمقروء")}
                 </B>
-                {!d.alerts.length && <T small>لا توجد تنبيهات حاليًا</T>}
+                {!d.alerts.length && <T small>{t("لا توجد تنبيهات حاليًا")}</T>}
                 {d.alerts.map((a, i) => (
                   <B
                     key={i}
@@ -820,10 +834,10 @@ export default function Community() {
                     }
                   >
                     {{
-                      dm: "رسالة",
-                      group: "حلقة",
-                      meeting: "مجلس",
-                      comment: "تعليق",
+                      dm: t("رسالة"),
+                      group: t("حلقة"),
+                      meeting: t("مجلس"),
+                      comment: t("تعليق"),
                     }[a.kind] +
                       " • " +
                       a.name +
@@ -837,7 +851,7 @@ export default function Community() {
           <Load quiet path="/fatawa/notifications">
             {(rows) => (
               <B on={() => go("أسئلتي")}>
-                {"إجابات الفتاوى" + (rows.length ? " • " + rows.length : "")}
+                {t("إجابات الفتاوى") + (rows.length ? " • " + rows.length : "")}
               </B>
             )}
           </Load>

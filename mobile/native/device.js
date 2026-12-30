@@ -1,9 +1,10 @@
+import { label } from "./language";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import * as Secure from "expo-secure-store";
-import { client, site } from "./core";
+import { client, site, demo } from "./core";
 export const key = "session." + new URL(site).hostname;
-const build = Constants.executionEnvironment !== "storeClient";
+const build = !demo && Constants.executionEnvironment !== "storeClient";
 export const enabled = build && Constants.expoConfig?.extra?.[Platform.OS];
 export const google =
   build &&
@@ -32,11 +33,12 @@ async function receive(message, foreground = false) {
     state.alerts.some((a) => a.at > state.seen) &&
     token === (await Secure.getItemAsync(key))
   ) {
+    const english = (await Secure.getItemAsync("language")) === "en";
     await alerts.scheduleNotificationAsync({
       content: {
         data: { event: "refresh" },
-        title: "مجتمع طلبة العلم",
-        body: "لديك رسائل جديدة",
+        title: label(english, "مجتمع طلبة العلم"),
+        body: label(english, "لديك رسائل جديدة"),
       },
       trigger: null,
     });
@@ -69,7 +71,7 @@ export async function subscribe(api) {
   if (!enabled) throw Error("يلزم بناء مهيأ بملف Firebase");
   if (Platform.OS === "android")
     await alerts.setNotificationChannelAsync("default", {
-      name: "الرسائل",
+      name: label((await Secure.getItemAsync("language")) === "en", "الرسائل"),
       importance: 4,
     });
   if (!(await alerts.requestPermissionsAsync()).granted)

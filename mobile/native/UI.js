@@ -1,3 +1,4 @@
+import { t, dateText } from "./language";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import {
   Alert,
@@ -17,7 +18,7 @@ import Icon from "@expo/vector-icons/Feather";
 import * as Picker from "expo-image-picker";
 import * as Audio from "expo-audio";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { attachment, mediaSource, site } from "./core";
+import { attachment, mediaSource, site, demo } from "./core";
 
 export const Context = React.createContext(null);
 export const useApp = () => useContext(Context);
@@ -100,7 +101,10 @@ export function Card({ children, style }) {
   );
 }
 export function fail(e) {
-  Alert.alert("تعذّر إكمال العملية", e?.message || "تحقّق من اتصال الإنترنت");
+  Alert.alert(
+    t("تعذّر إكمال العملية"),
+    t(e?.message || "تحقّق من اتصال الإنترنت"),
+  );
 }
 export function B({
   children,
@@ -111,15 +115,19 @@ export function B({
   disabled,
   style,
   label,
+  raw = false,
 }) {
   const { c, english } = useApp(),
     [busy, set] = useState(false),
     lock = useRef(false);
+  const text = raw ? children : translate(english, children);
   const color = danger ? "#cc4545" : solid ? c.contrast : c.accent;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={String(translate(english, label || children || icon))}
+      accessibilityLabel={String(
+        label ? translate(english, label) : (text ?? icon),
+      )}
       accessibilityState={{ disabled: !!disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={async () => {
@@ -166,7 +174,7 @@ export function B({
             flexShrink: 1,
           }}
         >
-          {translate(english, children)}
+          {text}
         </T>
       )}
     </Pressable>
@@ -230,7 +238,7 @@ export function Avatar({ user, size = 42 }) {
     <Image source={{ uri: user.avatarUrl }} style={style} />
   ) : (
     <View style={style}>
-      <T title>{(user?.displayName || "ط").slice(0, 1)}</T>
+      <T title>{(user?.displayName || t("ط")).slice(0, 1)}</T>
     </View>
   );
 }
@@ -244,7 +252,7 @@ export function Person({ user, note }) {
         <View style={{ flex: 1 }}>
           <T style={{ fontFamily: "CairoBold" }}>
             {user.displayName}{" "}
-            {{ scholar: "✓ شيخ موثّق", official: "✓ رسمي" }[
+            {{ scholar: t("✓ شيخ موثّق"), official: t("✓ رسمي") }[
               hub?.badges?.[user.id]
             ] || ""}
           </T>
@@ -255,16 +263,17 @@ export function Person({ user, note }) {
   );
 }
 export function confirm(title, on) {
-  Alert.alert(title, "", [
-    { text: "إلغاء", style: "cancel" },
-    { text: "تأكيد", onPress: () => Promise.resolve().then(on).catch(fail) },
+  Alert.alert(t(title), "", [
+    { text: t("إلغاء"), style: "cancel" },
+    { text: t("تأكيد"), onPress: () => Promise.resolve().then(on).catch(fail) },
   ]);
 }
 export function open(url) {
+  if (demo) throw Error(t("هذه العملية تحتاج إلى خادم الاختبار"));
   if (!/^https:\/\//i.test(url)) throw Error("الرابط غير آمن");
   return Linking.openURL(url);
 }
-export const date = (x) => (x ? new Date(x).toLocaleString("ar") : "");
+export const date = dateText;
 // بداية جلب البيانات. نتجاهل الرد المتأخر بعد تغيير الشاشة أو المستخدم.
 export function Load({ path, children, poll = 0, quiet = false }) {
   const { api, rev, c } = useApp(),
@@ -305,16 +314,18 @@ export function Load({ path, children, poll = 0, quiet = false }) {
   if (state.error)
     return (
       <B on={() => retryNow(retry + 1)} icon="refresh-cw">
-        {state.error + " • إعادة المحاولة"}
+        {t(state.error) + t(" • إعادة المحاولة")}
       </B>
     );
   return (
     <>
       {!quiet && Array.isArray(state.data) && !state.data.length && (
-        <T small>لا توجد عناصر حاليًا</T>
+        <T small>{t("لا توجد عناصر حاليًا")}</T>
       )}
       {state.offline && (
-        <B on={() => retryNow(retry + 1)}>تعذر التحديث • إعادة المحاولة</B>
+        <B on={() => retryNow(retry + 1)}>
+          {t("تعذر التحديث • إعادة المحاولة")}
+        </B>
       )}
       {children(state.data)}
     </>
@@ -354,7 +365,7 @@ function Voice({ src, onEnd }) {
         }
       }}
     >
-      مقطع صوتي
+      {t("مقطع صوتي")}
     </B>
   );
 }
@@ -382,6 +393,7 @@ export function Media({ item, onEnd }) {
   );
 }
 export async function pick(onlyImage = false) {
+  if (demo) throw Error(t("هذه العملية تحتاج إلى خادم الاختبار"));
   const r = await Picker.launchImageLibraryAsync({
     mediaTypes: onlyImage ? ["images"] : ["images", "videos"],
     quality: 0.76,
@@ -425,6 +437,7 @@ export function Compose({
     [],
   );
   async function voice() {
+    if (demo) throw Error(t("هذه العملية تحتاج إلى خادم الاختبار"));
     if (recording) {
       await rec.stop();
       record(false);
@@ -471,7 +484,12 @@ export function Compose({
           ) : (
             <Video src={{ uri: file.uri }} />
           )}
-          <B disabled={sending || recording} icon="x" on={() => attach(null)}>
+          <B
+            raw
+            disabled={sending || recording}
+            icon="x"
+            on={() => attach(null)}
+          >
             {file.name}
           </B>
         </>
@@ -512,7 +530,7 @@ export function Compose({
               await api(path, {
                 content:
                   content.trim() ||
-                  (file?.type.startsWith("audio") ? "رسالة صوتية" : "مرفق"),
+                  t(file?.type.startsWith("audio") ? "رسالة صوتية" : "مرفق"),
                 ...media,
               });
               set("");

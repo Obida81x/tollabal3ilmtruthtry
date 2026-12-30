@@ -85,7 +85,7 @@ test("الانتقال من الترحيب إلى تسجيل الدخول", asyn
     await act(async () => tree.unmount());
   }
 });
-test.each([
+const routes = [
   "عن المنصة",
   "البحث",
   "المحفوظات",
@@ -133,7 +133,8 @@ test.each([
   "اختبار جديد",
   "طلب إشراف",
   "حلقة جديدة",
-])("%s", async (name) => {
+];
+test.each(routes)("%s", async (name) => {
   const value = {
     c: light,
     route: { name, id: 2, owner: user },
@@ -368,5 +369,107 @@ test("التسجيل المغلق يبقي الدخول متاحًا", async () 
     expect(page).not.toContain("ادخل المجلس");
   } finally {
     await act(async () => tree.unmount());
+  }
+});
+import { setLocale, label, en } from "../language";
+test.each(routes)("English • %s", async (name) => {
+  const member = { ...user, displayName: "Sample" };
+  const fixtures = {
+    "/availability": { closed: true, maintenance: false },
+    "/posts": [{ ...post, content: "Example", author: member }],
+    "/users/2": member,
+    "/direct/2": { peer: member, messages: [] },
+    "/tests/2": {
+      questions: [{ id: 2, options: ["A", "B"], prompt: "Sample" }],
+    },
+    "/books/2": { title: "Book" },
+    "/meetings/2": { title: "Class" },
+    "/hub": { alerts: [] },
+    "/hub/admin?offset=0": { stats: { members: 1 }, cases: [] },
+    "/profile/posts": { posts: [] },
+    "/dashboard/summary": { upcomingMeetings: [] },
+  };
+  const value = {
+    user: member,
+    hub: { saved: [], blocked: [] },
+    route: { name, id: 2, owner: member },
+    english: true,
+    c: light,
+    api: async (p) => fixtures[p] || [],
+  };
+  let tree;
+  setLocale(true);
+  try {
+    await act(async () => {
+      tree = Renderer.create(
+        <Context.Provider value={value}>
+          <Community />
+          <Manage />
+          <Learn />
+        </Context.Provider>,
+      );
+    });
+    const words = [];
+    function walk(n) {
+      if (typeof n === "string") words.push(n);
+      else if (Array.isArray(n)) n.forEach(walk);
+      else if (n?.props) {
+        words.push(n.props.placeholder, n.props.accessibilityLabel);
+        walk(n.children);
+      }
+    }
+    walk(tree.toJSON());
+    expect(words.filter((x) => /[ء-ي]/.test(x))).toEqual([]);
+    expect(label(true, name)).not.toMatch(/[ء-ي]/);
+  } finally {
+    setLocale(false);
+    await act(async () => tree?.unmount());
+  }
+});
+test("English preserves Arabic names, quiz options and member posts", async () => {
+  setLocale(true);
+  try {
+    const value = {
+      user,
+      route: { name: "الرئيسية" },
+      english: true,
+      c: light,
+      hub: { blocked: [], saved: [] },
+      api: async (p) =>
+        p === "/posts"
+          ? [
+              {
+                ...post,
+                content: "الإدارة",
+                author: { ...user, displayName: "حفظ" },
+              },
+            ]
+          : [],
+    };
+    await check(
+      <Context.Provider value={value}>
+        <Community />
+      </Context.Provider>,
+      "الإدارة",
+    );
+    await check(
+      <Context.Provider
+        value={{
+          ...value,
+          route: { name: "الاختبار", id: 1 },
+          api: async () => ({
+            questions: [{ id: 1, options: ["رسالة", "حفظ"] }],
+          }),
+        }}
+      >
+        <Learn />
+      </Context.Provider>,
+      "حفظ",
+    );
+    expect(
+      Object.values(en).filter((s) => /[ء-ي]/.test(s) && s !== "العربية"),
+    ).toEqual([]);
+  } finally {
+    setLocale(false);
   }
 });

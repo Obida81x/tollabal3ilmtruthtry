@@ -1,3 +1,4 @@
+import { t } from "./language";
 import React, { useState } from "react";
 import { View, Alert, Image, Share, ScrollView } from "react-native";
 import {
@@ -25,7 +26,8 @@ function Quiz({ test }) {
       <T title>{test.title}</T>
       <T>{test.description}</T>
       <T small>
-        {Object.keys(answers).length} / {test.questions.length} أسئلة مكتملة
+        {Object.keys(answers).length} / {test.questions.length}
+        {t(" أسئلة مكتملة")}
       </T>
       {score && (
         <Card>
@@ -41,6 +43,7 @@ function Quiz({ test }) {
           </T>
           {q.options.map((opt, j) => (
             <B
+              raw
               key={j}
               solid={answers[q.id] === j}
               icon={score?.results[i].correctIndex === j ? "check" : undefined}
@@ -55,8 +58,8 @@ function Quiz({ test }) {
             <>
               <T>
                 {score.results[i].isCorrect
-                  ? "إجابة صحيحة"
-                  : "الإجابة الصحيحة • " +
+                  ? t("إجابة صحيحة")
+                  : t("الإجابة الصحيحة • ") +
                     q.options[score.results[i].correctIndex]}
               </T>
               <T small>{score.results[i].explanation}</T>
@@ -71,7 +74,7 @@ function Quiz({ test }) {
             result(null);
           }}
         >
-          إعادة الاختبار
+          {t("إعادة الاختبار")}
         </B>
       )}
       {!score && (
@@ -87,14 +90,14 @@ function Quiz({ test }) {
             )
           }
         >
-          تسليم الإجابات
+          {t("تسليم الإجابات")}
         </B>
       )}
     </>
   );
 }
 function Catalog({ books }) {
-  const { go, api, refresh, user } = useApp(),
+  const { go, api, refresh, user, english } = useApp(),
     [q, set] = useState(""),
     [filter, choose] = useState("");
   return (
@@ -125,10 +128,18 @@ function Catalog({ books }) {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ flexDirection: "row-reverse", gap: 7 }}
+                contentContainerStyle={{
+                  flexDirection: english ? "row" : "row-reverse",
+                  gap: 7,
+                }}
               >
                 {[["", "الكل"], ...filters].map(([k, label]) => (
-                  <B key={k} solid={filter === k} on={() => choose(k)}>
+                  <B
+                    raw={books && !!k}
+                    key={k}
+                    solid={filter === k}
+                    on={() => choose(k)}
+                  >
                     {label}
                   </B>
                 ))}
@@ -140,7 +151,7 @@ function Catalog({ books }) {
                     choose("");
                   }}
                 >
-                  لا نتائج • مسح البحث
+                  {t("لا نتائج • مسح البحث")}
                 </B>
               )}
               {list.map((x) => (
@@ -169,12 +180,12 @@ function Resource({ x, books, detail = false }) {
       <T title>{x.title}</T>
       <T small>
         {(books
-          ? [x.author, x.category, x.language, x.pages && x.pages + " صفحة"]
+          ? [x.author, x.category, x.language, x.pages && x.pages + t(" صفحة")]
           : [
-              x.kind === "live" ? "مباشر" : "مسجّل",
+              x.kind === "live" ? t("مباشر") : t("مسجّل"),
               x.scholar,
               date(x.scheduledFor),
-              x.durationMinutes && x.durationMinutes + " دقيقة",
+              x.durationMinutes && x.durationMinutes + t(" دقيقة"),
             ]
         )
           .filter(Boolean)
@@ -194,7 +205,7 @@ function Resource({ x, books, detail = false }) {
               go(books ? "تفاصيل الكتاب" : "تفاصيل المجلس", { id: x.id })
             }
           >
-            التفاصيل
+            {t("التفاصيل")}
           </B>
         )}
         {!!url && (
@@ -223,7 +234,7 @@ function Resource({ x, books, detail = false }) {
               icon="trash"
               label="حذف"
               on={() =>
-                confirm("حذف " + x.title + "؟", async () => {
+                confirm(t("حذف ") + x.title + t("؟"), async () => {
                   await api(
                     "/admin/" + (books ? "books/" : "meetings/") + x.id,
                     undefined,
@@ -246,11 +257,11 @@ function Fatwa({ item: x }) {
   return (
     <Card>
       <T small>
-        {x.category} • {x.askerName || "سؤال"} • {date(x.createdAt)}
+        {x.category} • {x.askerName || t("سؤال")} • {date(x.createdAt)}
       </T>
       <T title>{x.questionText}</T>
-      {x.status === "published" && <T small>منشورة</T>}
-      <T>{x.answerText || (!x.answerAudioUrl ? "بانتظار الإجابة" : "")}</T>
+      {x.status === "published" && <T small>{t("منشورة")}</T>}
+      <T>{x.answerText || (!x.answerAudioUrl ? t("بانتظار الإجابة") : "")}</T>
       {!!x.answerAudioUrl && <Media item={{ audioUrl: x.answerAudioUrl }} />}
       {x.mine && x.status === "answered" && (
         <>
@@ -258,7 +269,7 @@ function Fatwa({ item: x }) {
             icon={consent ? "check-square" : "square"}
             on={() => check(!consent)}
           >
-            أوافق على نشر سؤالي وهذه الإجابة للجميع
+            {t("أوافق على نشر سؤالي وهذه الإجابة للجميع")}
           </B>
           <B
             disabled={!consent}
@@ -273,13 +284,13 @@ function Fatwa({ item: x }) {
               })
             }
           >
-            نشر الفتوى
+            {t("نشر الفتوى")}
           </B>
         </>
       )}
       {(user.isMufti || user.isAdmin) &&
         ["pending", "assigned"].includes(x.status) && (
-          <B on={() => go("الإجابة", { id: x.id })}>إجابة</B>
+          <B on={() => go("الإجابة", { id: x.id })}>{t("إجابة")}</B>
         )}
     </Card>
   );
@@ -301,14 +312,22 @@ export default function Learn() {
           {(d) => (
             <>
               <Card>
-                <T title>مجتمع طلبة العلم</T>
-                <T>ملتقى لطلب العلم ومشاركة الفوائد ومتابعة مجالس العلماء.</T>
+                <T title>{t("مجتمع طلبة العلم")}</T>
                 <T>
-                  {d.memberCount} عضو • {d.postCount} منشور • {d.bookCount} كتاب
-                  • {d.meetingCount} مجلس
+                  {t("ملتقى لطلب العلم ومشاركة الفوائد ومتابعة مجالس العلماء.")}
+                </T>
+                <T>
+                  {d.memberCount}
+                  {t(" عضو • ")}
+                  {d.postCount}
+                  {t(" منشور • ")}
+                  {d.bookCount}
+                  {t(" كتاب • ")}
+                  {d.meetingCount}
+                  {t(" مجالس")}
                 </T>
               </Card>
-              <T title>المجالس القادمة</T>
+              <T title>{t("المجالس القادمة")}</T>
               {d.upcomingMeetings.map((m) => (
                 <B key={m.id} on={() => go("تفاصيل المجلس", { id: m.id })}>
                   {m.title} • {date(m.scheduledFor)}
@@ -325,12 +344,12 @@ export default function Learn() {
             icon="share"
             on={() => Share.share({ message: site + "/download" })}
           >
-            مشاركة
+            {t("مشاركة")}
           </B>
           <Load path="/app/stores">
             {(rows) =>
               rows.map((x) => (
-                <B key={x.url} on={() => open(x.url)}>
+                <B raw key={x.url} on={() => open(x.url)}>
                   {x.name}
                 </B>
               ))
@@ -355,9 +374,11 @@ export default function Learn() {
         <>
           <Row>
             <B icon="award" on={() => go("المتصدرون")}>
-              المتصدرون
+              {t("المتصدرون")}
             </B>
-            {user.isAdmin && <B on={() => go("اختبار جديد")}>إنشاء اختبار</B>}
+            {user.isAdmin && (
+              <B on={() => go("اختبار جديد")}>{t("إنشاء اختبار")}</B>
+            )}
           </Row>
           <Row>
             {Object.entries({
@@ -378,13 +399,15 @@ export default function Learn() {
                   <T title>{x.title}</T>
                   <T small>
                     {[
-                      { aqeedah: "العقيدة", fiqh: "الفقه", hadith: "الحديث" }[
-                        x.subject
-                      ],
                       {
-                        beginner: "مبتدئ",
-                        intermediate: "متوسط",
-                        advanced: "متقدم",
+                        aqeedah: t("العقيدة"),
+                        fiqh: t("الفقه"),
+                        hadith: t("الحديث"),
+                      }[x.subject],
+                      {
+                        beginner: t("مبتدئ"),
+                        intermediate: t("متوسط"),
+                        advanced: t("متقدم"),
                       }[x.level],
                     ]
                       .filter(Boolean)
@@ -392,7 +415,9 @@ export default function Learn() {
                   </T>
                   <T>{x.description}</T>
                   <B on={() => go("الاختبار", { id: x.id })}>
-                    ابدأ • {x.questionCount} أسئلة
+                    {t("ابدأ • ")}
+                    {x.questionCount}
+                    {t(" أسئلة")}
                   </B>
                 </Card>
               ))
@@ -417,11 +442,11 @@ export default function Learn() {
                     (i + 1) +
                     " • " +
                     r.totalScore +
-                    " نقطة • " +
+                    t(" نقطة • ") +
                     r.bestPercentage +
                     "% • " +
                     r.attemptsCount +
-                    " محاولة"
+                    t(" محاولة")
                   }
                 />
               </Card>
@@ -435,7 +460,7 @@ export default function Learn() {
         <>
           <Row>
             <B solid on={() => go("سؤال جديد")}>
-              اسأل المفتي
+              {t("اسأل المفتي")}
             </B>
             {name === "الفتاوى" && (
               <B on={() => go("أسئلتي")}>
@@ -453,7 +478,9 @@ export default function Learn() {
                       refresh();
                     }}
                   >
-                    تعليم {r.length} تنبيهات كمقروءة
+                    {t("تعليم ")}
+                    {r.length}
+                    {t(" تنبيهات كمقروءة")}
                   </B>
                 ) : null
               }

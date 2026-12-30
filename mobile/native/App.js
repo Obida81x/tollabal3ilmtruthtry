@@ -1,3 +1,4 @@
+import { t, setLocale } from "./language";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
@@ -22,7 +23,7 @@ import { Cairo_700Bold } from "@expo-google-fonts/cairo/700Bold";
 import { Amiri_700Bold } from "@expo-google-fonts/amiri/700Bold";
 import * as Secure from "expo-secure-store";
 import Icon from "@expo/vector-icons/Feather";
-import { client, site } from "./core";
+import { client, site, demo } from "./core";
 import {
   key,
   clear,
@@ -66,7 +67,7 @@ function Welcome({ change, closed }) {
     <>
       <Row style={{ justifyContent: "space-between" }}>
         <B on={language}>{english ? "العربية" : "English"}</B>
-        <B on={() => change("دخول")}>دخول</B>
+        <B on={() => change("دخول")}>{t("دخول")}</B>
       </Row>
       <View style={{ alignItems: "center", paddingVertical: 18, gap: 15 }}>
         <T title style={{ fontSize: 29, textAlign: "center" }}>
@@ -146,6 +147,7 @@ function Auth({ login }) {
       maxLength={
         { code: 6, bio: 280, email: 254, username: 32, displayName: 60 }[k]
       }
+      editable={!demo}
       secret={secret}
       value={v[k]}
       set={(t) => {
@@ -168,6 +170,7 @@ function Auth({ login }) {
     code("");
   }
   async function send() {
+    if (demo) throw Error(t("هذه العملية تحتاج إلى خادم الاختبار"));
     if (!email || !email.includes("@")) throw Error("تحقق من بريدك الإلكتروني");
     const request = ++revision.current;
     const data = await api(
@@ -179,9 +182,13 @@ function Auth({ login }) {
       throw Error("تعذر إرسال رمز التحقق");
     set((old) => ({ ...old, code: "" }));
     code(reg ? data.challenge : "reset");
-    Alert.alert("راجع بريدك", "أدخل رمز التحقق المرسل إلى بريدك.");
+    Alert.alert(t("راجع بريدك"), t("أدخل رمز التحقق المرسل إلى بريدك."));
   }
   async function submit() {
+    if (demo) {
+      if (reg || reset) throw Error(t("هذه العملية تحتاج إلى خادم الاختبار"));
+      return login(await api("/auth/login", {}), false);
+    }
     if (reg && !/^[a-zA-Z0-9_]{3,32}$/.test(v.username?.trim() || ""))
       throw Error(
         "اسم المستخدم من ٣ إلى ٣٢ حرفًا إنجليزيًا أو رقمًا أو شرطة سفلية",
@@ -236,11 +243,22 @@ function Auth({ login }) {
           fontSize: 34,
         }}
       >
-        مجتمع طلبة العلم
+        {t("مجتمع طلبة العلم")}
       </T>
+      {demo && (
+        <B
+          solid
+          icon="play"
+          on={async () => login(await api("/auth/login", {}), false)}
+        >
+          دخول تجريبي بدون حساب
+        </B>
+      )}
       {closed && (
         <T>
-          {flags.maintenance ? "المنصة قيد الصيانة" : "التسجيل مغلق مؤقتًا"}
+          {flags.maintenance
+            ? t("المنصة قيد الصيانة")
+            : t("التسجيل مغلق مؤقتًا")}
         </T>
       )}
       {mode === "ترحيب" ? (
@@ -275,7 +293,7 @@ function Auth({ login }) {
             <>
               {field("email", "البريد الإلكتروني")}
               <B disabled={reg && closed} on={send}>
-                إرسال رمز التحقق
+                {t("إرسال رمز التحقق")}
               </B>
               {field("code", "رمز التحقق")}
             </>
@@ -290,7 +308,7 @@ function Auth({ login }) {
               icon={remember ? "check-square" : "square"}
               on={() => rememberSet(!remember)}
             >
-              تذكرني
+              {t("تذكرني")}
             </B>
           )}
           <B
@@ -310,18 +328,18 @@ function Auth({ login }) {
                   idToken: await identity(),
                 });
                 if (result.signup) {
-                  if (closed) throw Error("التسجيل مغلق مؤقتًا");
+                  if (closed) throw Error(t("التسجيل مغلق مؤقتًا"));
                   switchTo("إنشاء حساب");
                   set({ gender: "male", email: result.email });
                   Alert.alert(
-                    "أكمل إنشاء حسابك ثم اربط Google من إعدادات الحساب",
+                    t("أكمل إنشاء حسابك ثم اربط Google من إعدادات الحساب"),
                   );
                   return;
                 }
                 await login(result);
               }}
             >
-              الدخول باستخدام Google
+              {t("الدخول باستخدام Google")}
             </B>
           )}
           <Row>
@@ -389,18 +407,18 @@ function Menu() {
           icon="bell"
           on={async () => {
             await subscribe(api);
-            Alert.alert("تم تسجيل الجهاز");
+            Alert.alert(t("تم تسجيل الجهاز"));
           }}
         >
-          تفعيل تنبيهات الرسائل
+          {t("تفعيل تنبيهات الرسائل")}
         </B>
       )}
       <B on={language}>{english ? "العربية" : "English"}</B>
       <B icon="moon" on={theme}>
-        تبديل المظهر
+        {t("تبديل المظهر")}
       </B>
       <B danger on={() => confirm("تسجيل الخروج؟", () => logout(false))}>
-        تسجيل الخروج
+        {t("تسجيل الخروج")}
       </B>
     </>
   );
@@ -479,7 +497,10 @@ export default function App() {
   }
   useEffect(() => {
     Secure.getItemAsync("language")
-      .then((v) => setEnglish(v === "en"))
+      .then((v) => {
+        setLocale(v === "en");
+        setEnglish(v === "en");
+      })
       .catch(() => {});
     Secure.getItemAsync("theme")
       .then((x) => {
@@ -557,6 +578,7 @@ export default function App() {
     english,
     language: async () => {
       await Secure.setItemAsync("language", english ? "ar" : "en");
+      setLocale(!english);
       setEnglish(!english);
     },
     theme: async () => {
@@ -575,6 +597,11 @@ export default function App() {
         <SafeAreaView
           style={{ flex: 1, backgroundColor: c.bg, direction: "ltr" }}
         >
+          {demo && user && (
+            <T small style={{ textAlign: "center" }}>
+              {t("معاينة محلية ببيانات تجريبية")}
+            </T>
+          )}
           <StatusBar barStyle={c === dark ? "light-content" : "dark-content"} />
           {user && !maintenance && (
             <Row
@@ -585,7 +612,11 @@ export default function App() {
               }}
             >
               {stack.length > 1 ? (
-                <B icon="arrow-right" label="رجوع" on={back} />
+                <B
+                  icon={english ? "arrow-left" : "arrow-right"}
+                  label="رجوع"
+                  on={back}
+                />
               ) : (
                 <Image
                   source={require("./icon.png")}
@@ -601,7 +632,7 @@ export default function App() {
                   color: c.accent,
                 }}
               >
-                {route.title ||
+                {(name === "بلاغ" ? t(route.title) : route.title) ||
                   label(
                     english,
                     name === home.name ? "مجتمع طلبة العلم" : name,
@@ -625,9 +656,9 @@ export default function App() {
           >
             {maintenance ? (
               <Card>
-                <T title>المنصة قيد الصيانة</T>
-                <B on={refresh}>إعادة المحاولة</B>
-                <B on={() => logout(false)}>تسجيل الخروج</B>
+                <T title>{t("المنصة قيد الصيانة")}</T>
+                <B on={refresh}>{t("إعادة المحاولة")}</B>
+                <B on={() => logout(false)}>{t("تسجيل الخروج")}</B>
               </Card>
             ) : user && name === "محادثة" ? (
               <View
@@ -655,7 +686,7 @@ export default function App() {
                 }}
               >
                 {problem ? (
-                  <B on={restore}>تعذّر استعادة الجلسة • أعد المحاولة</B>
+                  <B on={restore}>{t("تعذّر استعادة الجلسة • أعد المحاولة")}</B>
                 ) : !ready || (!fonts && !err) ? (
                   <ActivityIndicator />
                 ) : !user ? (
@@ -688,12 +719,15 @@ export default function App() {
               >
                 <Pressable
                   style={{ flex: 1 }}
-                  accessibilityLabel="إغلاق"
+                  accessibilityLabel={t("إغلاق")}
                   onPress={() => sheet(false)}
                 />
                 <View
                   style={{
                     maxHeight: "82%",
+                    width: "100%",
+                    maxWidth: 600,
+                    alignSelf: "center",
                     backgroundColor: c.card,
                     borderTopLeftRadius: 24,
                     borderTopRightRadius: 24,

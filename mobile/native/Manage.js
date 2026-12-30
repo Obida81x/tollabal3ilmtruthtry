@@ -1,3 +1,4 @@
+import { t } from "./language";
 import React, { useState } from "react";
 import { Alert, View } from "react-native";
 import {
@@ -63,9 +64,9 @@ function Form({ fields, initial = {}, submit, button = "حفظ", children }) {
         .filter(Boolean)
         .map((k) => (
           <View key={k}>
-            <T small>{labels[k]}</T>
+            <T small>{t(labels[k])}</T>
             <Input
-              hint={labels[k]}
+              hint={t(labels[k])}
               value={v[k]}
               set={(x) => change(k, x)}
               secret={/Password/.test(k)}
@@ -159,11 +160,11 @@ function MakeQuiz() {
                 value={q.prompt}
                 set={(x) => edit(i, { prompt: x })}
               />
-              <T small>حدّد الخيار الصحيح</T>
+              <T small>{t("حدّد الخيار الصحيح")}</T>
               {q.options.map((o, j) => (
                 <View key={j}>
                   <Input
-                    hint={"الخيار " + (j + 1)}
+                    hint={t("الخيار ") + (j + 1)}
                     value={o}
                     set={(x) =>
                       edit(i, {
@@ -180,7 +181,7 @@ function MakeQuiz() {
                 </View>
               ))}
               <B on={() => edit(i, { options: [...q.options, ""] })}>
-                خيار جديد
+                {t("خيار جديد")}
               </B>
               <Input
                 hint="التعليل"
@@ -188,11 +189,11 @@ function MakeQuiz() {
                 set={(x) => edit(i, { explanation: x })}
               />
               <B danger on={() => set(questions.filter((_, j) => j !== i))}>
-                إزالة السؤال
+                {t("إزالة السؤال")}
               </B>
             </Card>
           ))}
-          <B on={() => set([...questions, blank])}>إضافة سؤال</B>
+          <B on={() => set([...questions, blank])}>{t("إضافة سؤال")}</B>
         </>
       )}
     </Form>
@@ -218,12 +219,12 @@ function Stores({ rows }) {
             {s.enabled ? "ظاهر" : "مخفي"}
           </B>
           <B danger on={() => set(v.filter((_, j) => j !== i))}>
-            إزالة
+            {t("إزالة")}
           </B>
         </Card>
       ))}
       <B on={() => set([...v, { name: "", url: "", enabled: false }])}>
-        إضافة متجر
+        {t("إضافة متجر")}
       </B>
       <B
         solid
@@ -234,7 +235,7 @@ function Stores({ rows }) {
           })
         }
       >
-        حفظ
+        {t("حفظ")}
       </B>
     </>
   );
@@ -256,7 +257,7 @@ export default function Manage() {
     [notes, editNote] = useState({});
   function change(title, path, body, method = "POST") {
     return () =>
-      confirm(title + "؟", async () => {
+      confirm(t(title) + t("؟"), async () => {
         await api(path, body, method);
         refresh();
       });
@@ -268,7 +269,9 @@ export default function Manage() {
       back();
       refresh();
       Alert.alert(
-        r?.emailDelivered === false ? "تعذّر توصيل البريد" : "تم حفظ الطلب",
+        r?.emailDelivered === false
+          ? t("تعذّر توصيل البريد")
+          : t("تم حفظ الطلب"),
       );
     };
   const menu = (list) =>
@@ -304,10 +307,10 @@ export default function Manage() {
                   if (f) set("avatarUrl", (await upload(api, f)).url);
                 }}
               >
-                اختيار صورة شخصية
+                {t("اختيار صورة شخصية")}
               </B>
               {!!v.avatarUrl && (
-                <B on={() => set("avatarUrl", null)}>إزالة الصورة</B>
+                <B on={() => set("avatarUrl", null)}>{t("إزالة الصورة")}</B>
               )}
             </>
           )}
@@ -331,22 +334,26 @@ export default function Manage() {
                     idToken: await identity(),
                     link: true,
                   });
-                  Alert.alert("تم الربط");
+                  Alert.alert(t("تم الربط"));
                 }}
               >
-                ربط Google
+                {t("ربط Google")}
               </B>
-              <B on={change("فصل Google", "/google/unlink", {})}>فصل Google</B>
+              <B on={change("فصل Google", "/google/unlink", {})}>
+                {t("فصل Google")}
+              </B>
             </>
           )}
           <B
             danger
             on={() => confirm("خروج من جميع الأجهزة؟", () => logout(true))}
           >
-            خروج من جميع الأجهزة
+            {t("خروج من جميع الأجهزة")}
           </B>
           {hub?.deletion ? (
-            <B on={change("سحب طلب الحذف", "/hub/cancel", {})}>سحب طلب الحذف</B>
+            <B on={change("سحب طلب الحذف", "/hub/cancel", {})}>
+              {t("سحب طلب الحذف")}
+            </B>
           ) : (
             <B
               danger
@@ -358,7 +365,7 @@ export default function Manage() {
                 })
               }
             >
-              طلب حذف الحساب
+              {t("طلب حذف الحساب")}
             </B>
           )}
         </>
@@ -367,16 +374,17 @@ export default function Manage() {
       return (
         <>
           {!hub ? (
-            <T>جارٍ التحميل…</T>
+            <T>{t("جارٍ التحميل…")}</T>
           ) : (
-            !hub.blocked.length && <T>لا يوجد أعضاء محظورون</T>
+            !hub.blocked.length && <T>{t("لا يوجد أعضاء محظورون")}</T>
           )}
           {hub?.blocked.map((b) => (
             <B
               key={b.id}
               on={change("إلغاء الحظر", "/hub/block", { id: b.id, on: false })}
             >
-              إلغاء حظر {b.name}
+              {t("إلغاء حظر ")}
+              {b.name}
             </B>
           ))}
         </>
@@ -387,10 +395,10 @@ export default function Manage() {
           <B
             on={async () => {
               await api("/auth/request-password-change", {});
-              Alert.alert("راجع بريدك");
+              Alert.alert(t("راجع بريدك"));
             }}
           >
-            إرسال رمز التحقق
+            {t("إرسال رمز التحقق")}
           </B>
           <Form
             fields="code newPassword"
@@ -409,7 +417,7 @@ export default function Manage() {
             button="إرسال رموز التحقق"
             submit={async (v) => {
               await api("/auth/email-change/request", v);
-              Alert.alert("راجع البريدين");
+              Alert.alert(t("راجع البريدين"));
             }}
           />
           <Form
@@ -478,7 +486,7 @@ export default function Manage() {
               icon={v.isAnonymous ? "check-square" : "square"}
               on={() => set("isAnonymous", !v.isAnonymous)}
             >
-              إخفاء اسم السائل
+              {t("إخفاء اسم السائل")}
             </B>
           )}
         </Form>
@@ -536,7 +544,7 @@ export default function Manage() {
                       "DELETE",
                     )}
                   >
-                    سحب الإفتاء
+                    {t("سحب الإفتاء")}
                   </B>
                 )}
               </Card>
@@ -565,7 +573,7 @@ export default function Manage() {
                         {(main || !x.isAdmin) && (
                           <B
                             on={change(
-                              "تغيير حالة " + x.username,
+                              t("تغيير حالة ") + x.username,
                               "/admin/users/" + x.id + "/active",
                               { value: !x.isActive },
                             )}
@@ -577,7 +585,7 @@ export default function Manage() {
                           <>
                             <B
                               on={change(
-                                "تغيير صلاحية " + x.username,
+                                t("تغيير صلاحية ") + x.username,
                                 "/admin/users/" + x.id + "/admin",
                                 { value: !x.isAdmin },
                               )}
@@ -699,7 +707,7 @@ export default function Manage() {
                       set("liveUrl", (await api("/google/meet", {})).url)
                     }
                   >
-                    إنشاء رابط Meet
+                    {t("إنشاء رابط Meet")}
                   </B>
                 )}
               </>
@@ -725,8 +733,8 @@ export default function Manage() {
                   "PUT",
                 )}
               >
-                {(k === "closed" ? "إغلاق التسجيل" : "وضع الصيانة") +
-                  (flags[k] ? " • مفعّل" : " • متوقف")}
+                {t(k === "closed" ? "إغلاق التسجيل" : "وضع الصيانة") +
+                  t(flags[k] ? " • مفعّل" : " • متوقف")}
               </B>
             ))
           }
@@ -777,12 +785,12 @@ export default function Manage() {
                         on={
                           gender
                             ? change(
-                                "مراجعة قسم " + x.username,
+                                t("مراجعة قسم ") + x.username,
                                 "/management/gender",
                                 { id: x.id, request: x.request, approve: a },
                               )
                             : change(
-                                "مراجعة طلب " + x.username,
+                                t("مراجعة طلب ") + x.username,
                                 "/admin-applications/" + x.id,
                                 {
                                   status: a ? "approved" : "rejected",
@@ -812,10 +820,10 @@ export default function Manage() {
                 {Object.entries(d.stats).map(([k, v]) => (
                   <T key={k}>
                     {{
-                      members: "الأعضاء",
-                      active: "النشطون اليوم",
-                      comments: "تعليقات اليوم",
-                      visits: "فتح المنصة اليوم",
+                      members: t("الأعضاء"),
+                      active: t("النشطون اليوم"),
+                      comments: t("تعليقات اليوم"),
+                      visits: t("فتح المنصة اليوم"),
                     }[k] || k}{" "}
                     • {v}
                   </T>
@@ -826,10 +834,10 @@ export default function Manage() {
                   <T title>
                     {
                       {
-                        user: "عضو",
-                        post: "منشور",
-                        comment: "تعليق",
-                        deletion: "طلب حذف",
+                        user: t("عضو"),
+                        post: t("منشور"),
+                        comment: t("تعليق"),
+                        deletion: t("طلب حذف"),
                       }[x.kind]
                     }{" "}
                     • {x.reporter}
@@ -870,7 +878,9 @@ export default function Manage() {
                 </Card>
               ))}
               {d.cases.length === 50 && (
-                <B on={() => go(name, { offset: offset + 50 })}>المزيد</B>
+                <B on={() => go(name, { offset: offset + 50 })}>
+                  {t("المزيد")}
+                </B>
               )}
             </>
           )}
