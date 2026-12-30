@@ -587,7 +587,7 @@ export default function Community() {
                           <View
                             style={{
                               borderWidth: 2,
-                              borderColor: "#e4ae39",
+                              borderColor: c.gold,
                               padding: 3,
                               borderRadius: 36,
                             }}

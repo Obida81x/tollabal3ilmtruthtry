@@ -82,10 +82,7 @@ function Welcome({ change, closed }) {
         </T>
         <Row style={{ justifyContent: "center" }}>
           {!closed && (
-            <B
-              style={{ backgroundColor: "#efad28" }}
-              on={() => change("إنشاء حساب")}
-            >
+            <B gold on={() => change("إنشاء حساب")}>
               {copy("enterMajlis")}
             </B>
           )}

@@ -23,24 +23,30 @@ import { attachment, mediaSource, site, demo } from "./core";
 export const Context = React.createContext(null);
 export const useApp = () => useContext(Context);
 export const light = {
-  bg: "#fcfbf8",
-  ink: "#0d2b29",
-  card: "#ffffff",
-  line: "#dee8e5",
-  accent: "#00524c",
-  soft: "#e9f2ef",
-  muted: "#4e6561",
-  contrast: "#fff",
+  bg: "#f7f4e9",
+  ink: "#283122",
+  card: "#fffef9",
+  line: "#e4dfcd",
+  accent: "#405530",
+  soft: "#e9eedc",
+  muted: "#5d644c",
+  contrast: "#ffffff",
+  gold: "#e2bd75",
+  danger: "#9e2643",
+  goldInk: "#231d17",
 };
 export const dark = {
-  bg: "#0a1a19",
-  ink: "#faf6f0",
-  card: "#122624",
-  line: "#253c39",
-  accent: "#7ae1c9",
-  soft: "#253c39",
-  muted: "#b1c3bf",
-  contrast: "#0a1a19",
+  bg: "#171c15",
+  ink: "#f7f4dc",
+  card: "#242c20",
+  line: "#414c36",
+  accent: "#c9da98",
+  soft: "#32402d",
+  muted: "#c3c9ae",
+  contrast: "#17210e",
+  gold: "#e9c17d",
+  danger: "#ffb4bc",
+  goldInk: "#231d17",
 };
 export function T({ children, title, small, style, ...props }) {
   const { c, english } = useApp();
@@ -116,12 +122,19 @@ export function B({
   style,
   label,
   raw = false,
+  gold = false,
 }) {
   const { c, english } = useApp(),
     [busy, set] = useState(false),
     lock = useRef(false);
   const text = raw ? children : translate(english, children);
-  const color = danger ? "#cc4545" : solid ? c.contrast : c.accent;
+  const color = gold
+    ? c.goldInk
+    : danger
+      ? c.danger
+      : solid
+        ? c.contrast
+        : c.accent;
   return (
     <Pressable
       accessibilityRole="button"
@@ -147,7 +160,7 @@ export function B({
         {
           maxWidth: "100%",
           borderRadius: 14,
-          backgroundColor: solid ? c.accent : c.soft,
+          backgroundColor: gold ? c.gold : solid ? c.accent : c.soft,
           minHeight: 44,
           paddingHorizontal: 12,
           paddingVertical: 6,
