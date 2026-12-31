@@ -1,5 +1,7 @@
 # مجتمع طلبة العلم • Tollab Al3ilm
 
+> فرع تجريبي مستقل للتحويل إلى MySQL. روابط المنصة والتنزيل تخص الإنتاج على PostgreSQL. [دليل تشغيل الفرع والنقل](docs/MYSQL-AR.md)
+
 منصة عربية للتعلّم والمشاركة بين طلبة العلم. يجتمع الطالب مع زملائه في الحلقات، وينشر الفوائد، ويتابع المجالس، ويقرأ الكتب، ويختبر نفسه، ويرسل سؤاله للمفتي. يقرّر صاحب السؤال نشر الإجابة بعد الاطلاع عليها.
 
 [المنصة](https://tollabal3ilmtruthtry-api-server.vercel.app/) · [تحميل التطبيق](https://tollabal3ilmtruthtry-api-server.vercel.app/download) · [تقرير الاستضافة والنقل](docs/HOSTING-AR.md) · [تطوير React Native](https://github.com/Obida81x/tollabal3ilmtruthtry/tree/feature/react-native-2/mobile/native)
@@ -15,7 +17,7 @@
 
 ## كيف تعمل المنصة؟
 
-تصل الواجهات إلى خادم Express عبر `/api`. الخادم يُثبت هوية العضو، يتحقق من صلاحياته ويقرأ بياناته من PostgreSQL. يستطيع صاحب الحساب استخدام بيانات دخوله على الأجهزة المختلفة. لكل جهاز جلسة مستقلة.
+تصل الواجهات إلى خادم Express عبر `/api`. الخادم يُثبت هوية العضو، يتحقق من صلاحياته ويقرأ بياناته من MySQL. يستطيع صاحب الحساب استخدام بيانات دخوله على الأجهزة المختلفة. لكل جهاز جلسة مستقلة.
 
 - **المجتمع** يضم المنشورات والقصص والمشاهدات والتعليقات والمحفوظات والمشاركة والحظر والبلاغات.
 - **الرسائل** تشمل الحلقات المثبتة والمحادثات الخاصة والمرفقات. يحدد الخادم نطاق الوصول حسب القسم والدور.
@@ -25,14 +27,14 @@
 | المسار | وظيفته |
 |---|---|
 | [artifacts/api-server/src](artifacts/api-server/src) | الخادم ومسارات HTTP والتحقق والبريد والتخزين والإشعارات |
-| [lib/db](lib/db) | مخطط Drizzle واتصال PostgreSQL وترقيات SQL |
+| [lib/db](lib/db) | مخطط Drizzle واتصال MySQL وترقيات SQL |
 | [lib/api-spec/openapi.yaml](lib/api-spec/openapi.yaml) | مواصفات العمليات الموصوفة. راجع [المسارات](artifacts/api-server/src/routes/index.ts) أيضًا للعمليات الأحدث |
 | [lib/api-zod](lib/api-zod) و[lib/api-client-react](lib/api-client-react) | التحقق والعميل المشترك للويب |
 | [vercel.json](vercel.json) | بناء الواجهة وتوجيه API وصفحة التحميل |
 
 ## بدء التطوير
 
-يتطلب جذر المستودع Node.js حديثًا وpnpm بالإصدار المحدد في package.json. الأوامر التالية من الجذر بعد إعداد قاعدة اختبار مستعادة وأسرار بيئة التطوير كما في [التقرير](docs/HOSTING-AR.md). تشغيل الخادم ينفّذ SQL عند الإقلاع. لا تستخدم اتصال الإنتاج للتجربة.
+لهذا الفرع استخدم Node.js 24 وpnpm 10.26.1 وMySQL 8.4. اتبع [دليل التهيئة والفحص](docs/MYSQL-AR.md) قبل تشغيل الخادم.
 
 ```sh
 corepack enable
@@ -44,7 +46,7 @@ pnpm --filter @workspace/api-server run build
 pnpm --filter @workspace/students-forum run build
 ```
 
-شغّل الخادم عبر `pnpm --filter @workspace/api-server run start` مع PORT وNODE_ENV وDATABASE_URL وSESSION_SECRET. للواجهة استخدم `pnpm --filter @workspace/students-forum run dev` في طرفية أخرى مع المنفذ 5173. وفّر وكيلًا لمسار /api على نفس الأصل كما في الإنتاج، فإعداد Vite الحالي لا يضيفه تلقائيًا. لا تنسخ مفاتيح الخادم إلى تطبيقات العميل.
+شغّل الخادم عبر `pnpm --filter @workspace/api-server run start` مع PORT وNODE_ENV وMYSQL_DATABASE_URL وSESSION_SECRET. للواجهة استخدم `pnpm --filter @workspace/students-forum run dev` في طرفية أخرى مع المنفذ 5173. وفّر وكيلًا لمسار /api على نفس الأصل كما في الإنتاج، فإعداد Vite الحالي لا يضيفه تلقائيًا. لا تنسخ مفاتيح الخادم إلى تطبيقات العميل.
 
 لتشغيل تطبيق الهاتف اتبع [تعليمات الفرع](https://github.com/Obida81x/tollabal3ilmtruthtry/tree/feature/react-native-2/mobile/native). يستخدم npm داخل مجلده فقط. أبقِ ملفات التوقيع والنسخ الاحتياطية وملفات البيئة خارج Git.
 

@@ -1,3 +1,4 @@
+import { insertOne, updateOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { asc, eq } from "drizzle-orm";
 import { db, booksTable, usersTable } from "@workspace/db";
@@ -98,9 +99,7 @@ router.post(
         .json({ error: "Download link must start with http(s)://" });
       return;
     }
-    const [row] = await db
-      .insert(booksTable)
-      .values({
+    const [row] = await insertOne(db,booksTable,{
         title: parsed.data.title,
         author: parsed.data.author,
         description: parsed.data.description ?? null,
@@ -109,8 +108,7 @@ router.post(
         pages: parsed.data.pages ?? null,
         language: parsed.data.language,
         category: parsed.data.category,
-      })
-      .returning();
+      });
     if (!row) {
       res.status(500).json({ error: "Failed to add book" });
       return;
@@ -162,11 +160,7 @@ router.patch(
     if (body.data.pages !== undefined) update.pages = body.data.pages ?? null;
     if (body.data.language !== undefined) update.language = body.data.language;
     if (body.data.category !== undefined) update.category = body.data.category;
-    const [updated] = await db
-      .update(booksTable)
-      .set(update)
-      .where(eq(booksTable.id, params.data.id))
-      .returning();
+    const [updated] = await updateOne(db,booksTable,update,eq(booksTable.id, params.data.id));
     res.json(serializeBook(updated!));
   },
 );

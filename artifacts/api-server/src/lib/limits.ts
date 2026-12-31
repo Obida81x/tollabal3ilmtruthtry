@@ -1,3 +1,4 @@
+import { run } from "@workspace/db";
 import { createHmac, randomInt } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, authLimitsTable } from "@workspace/db";
@@ -21,21 +22,18 @@ export async function allow(
   seconds = 900,
 ) {
   const bucket = key(scope, identity);
-  const result = await db.execute(sql`
-    INSERT INTO auth_limits (bucket, attempts, expires_at)
-    VALUES (${bucket}, 1, now() + ${seconds}::integer * interval '1 second')
-    ON CONFLICT (bucket) DO UPDATE SET
-      attempts = CASE WHEN auth_limits.expires_at <= now() THEN 1 ELSE auth_limits.attempts + 1 END,
-      expires_at = CASE WHEN auth_limits.expires_at <= now() THEN excluded.expires_at ELSE auth_limits.expires_at END
-    WHERE auth_limits.expires_at <= now() OR auth_limits.attempts < ${limit}
-    RETURNING attempts
-  `);
+  const allowed=await db.transaction(async tx=>{
+    await run(tx,sql`INSERT INTO auth_limits(bucket,attempts,expires_at) VALUES(${bucket},1,DATE_ADD(NOW(3),INTERVAL ${seconds} SECOND))
+    ON DUPLICATE KEY UPDATE attempts=IF(expires_at<=NOW(3),1,LEAST(attempts+1,${limit+1})),
+    expires_at=IF(expires_at<=NOW(3),DATE_ADD(NOW(3),INTERVAL ${seconds} SECOND),expires_at)`);
+    const {rows}=await run(tx,sql`SELECT attempts FROM auth_limits WHERE bucket=${bucket} FOR UPDATE`);
+    return Number(rows[0]?.attempts)<=limit;
+  });
   // تنظيف محدود للعدادات المنتهية دون الحاجة إلى خدمة مجدولة مدفوعة.
   if (randomInt(100) === 0) {
-    await db.execute(sql`DELETE FROM auth_limits WHERE bucket IN
-      (SELECT bucket FROM auth_limits WHERE expires_at <= now() ORDER BY expires_at LIMIT 500)`);
+    await run(db,sql`DELETE FROM auth_limits WHERE expires_at <= now() ORDER BY expires_at LIMIT 500`);
   }
-  return result.rows.length === 1;
+  return allowed;
 }
 
 export async function clearLoginAttempts(username: string) {

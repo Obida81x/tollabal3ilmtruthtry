@@ -1,3 +1,4 @@
+import { run } from "@workspace/db";
 // بداية التنبيهات. لا تخرج بيانات الحساب أو الرسالة إلى مزود الإشعارات.
 import { readFile } from "node:fs/promises";
 import { db } from "@workspace/db";
@@ -69,16 +70,16 @@ export const subscribe: RequestHandler = async (req, res) => {
   const token = parsed.data.token;
   const saved = await db.transaction(async (tx) => {
     const session = (
-      await tx.execute(
+      await run(tx,
         sql`SELECT id FROM user_tokens WHERE token_hash=${req.authHash!} AND user_id=${req.userId!} AND expires_at>now() FOR UPDATE`,
       )
     ).rows[0];
     if (!session) return false;
-    await tx.execute(
+    await run(tx,
       sql`DELETE FROM mobile_push WHERE device_token=${token} AND session_id<>${session.id}`,
     );
-    await tx.execute(
-      sql`INSERT INTO mobile_push(session_id,device_token) VALUES(${session.id},${token}) ON CONFLICT(session_id) DO UPDATE SET device_token=excluded.device_token WHERE mobile_push.device_token<>excluded.device_token`,
+    await run(tx,
+      sql`INSERT INTO mobile_push(session_id,device_token) VALUES(${session.id},${token}) ON DUPLICATE KEY UPDATE device_token=${token}`,
     );
     return true;
   });
@@ -97,7 +98,7 @@ export async function notifyDevices(
         ? sql`u.id=${target.peer}`
         : sql`EXISTS(SELECT 1 FROM chat_groups g WHERE g.id=${target.group} AND g.gender=u.gender)`;
     const devices =
-      await db.execute(sql`SELECT p.device_token FROM mobile_push p JOIN user_tokens s ON s.id=p.session_id
+      await run(db,sql`SELECT p.device_token FROM mobile_push p JOIN user_tokens s ON s.id=p.session_id
  JOIN users u ON u.id=s.user_id JOIN users a ON a.id=${sender} AND a.gender=u.gender AND a.is_active
  WHERE s.expires_at>now() AND u.is_active AND u.id<>a.id AND ${audience}
  AND NOT EXISTS(SELECT 1 FROM member_blocks WHERE (owner_id=u.id AND peer_id=a.id) OR (owner_id=a.id AND peer_id=u.id))`);
@@ -146,7 +147,7 @@ export async function notifyDevices(
                   (d) => d.errorCode === "UNREGISTERED",
                 )
               )
-                await db.execute(
+                await run(db,
                   sql`DELETE FROM mobile_push WHERE device_token=${token}`,
                 );
             } else if (!response.ok) console.warn("FCM", response.status);

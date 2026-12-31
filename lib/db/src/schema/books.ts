@@ -1,30 +1,30 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  serial,
+  mysqlTable,
   text,
-  timestamp,
-  integer,
+  datetime,
+  int,
   varchar,
   index,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const booksTable = pgTable(
+export const booksTable = mysqlTable(
   "books",
   {
-    id: serial("id").primaryKey(),
+    id: int("id").autoincrement().primaryKey(),
     title: varchar("title", { length: 200 }).notNull(),
     author: varchar("author", { length: 120 }).notNull(),
     description: text("description"),
     coverImageUrl: text("cover_image_url"),
     fileUrl: text("file_url").notNull(),
-    pages: integer("pages"),
+    pages: int("pages"),
     language: varchar("language", { length: 32 }).notNull(),
     category: varchar("category", { length: 60 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     categoryIdx: index("books_category_idx").on(t.category),

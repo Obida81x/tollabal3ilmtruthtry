@@ -1,30 +1,30 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  serial,
+  mysqlTable,
   text,
-  timestamp,
-  integer,
+  datetime,
+  int,
   index,
   unique,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 
-export const postsTable = pgTable(
+export const postsTable = mysqlTable(
   "posts",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     content: text("content").notNull(),
     imageUrl: text("image_url"),
     videoUrl: text("video_url"),
     audioUrl: text("audio_url"),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     userIdx: index("posts_user_idx").on(t.userId),
@@ -32,19 +32,19 @@ export const postsTable = pgTable(
   }),
 );
 
-export const postLikesTable = pgTable(
+export const postLikesTable = mysqlTable(
   "post_likes",
   {
-    id: serial("id").primaryKey(),
-    postId: integer("post_id")
+    id: int("id").autoincrement().primaryKey(),
+    postId: int("post_id")
       .notNull()
       .references(() => postsTable.id, { onDelete: "cascade" }),
-    userId: integer("user_id")
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     uniq: unique("post_likes_post_user_uniq").on(t.postId, t.userId),
@@ -52,20 +52,20 @@ export const postLikesTable = pgTable(
   }),
 );
 
-export const postCommentsTable = pgTable(
+export const postCommentsTable = mysqlTable(
   "post_comments",
   {
-    id: serial("id").primaryKey(),
-    postId: integer("post_id")
+    id: int("id").autoincrement().primaryKey(),
+    postId: int("post_id")
       .notNull()
       .references(() => postsTable.id, { onDelete: "cascade" }),
-    userId: integer("user_id")
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     content: text("content").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     postIdx: index("post_comments_post_idx").on(t.postId),

@@ -2,7 +2,7 @@ import express, { type Express, type Request, type Response, type NextFunction }
 import { originPolicy } from "./lib/origins";
 import { pool } from "@workspace/db";
 import session from "express-session";
-import connectPgSimple from "connect-pg-simple";
+import {MySqlStore} from "./lib/mysql-session";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { identify } from "./lib/sessions";
@@ -58,20 +58,14 @@ if (!sessionSecret) {
   throw new Error("SESSION_SECRET env var is required");
 }
 app.set("trust proxy", 1);
-const PgSession = connectPgSimple(session);
+setInterval(()=>{pool.query("DELETE FROM web_sessions WHERE expires_at<=NOW(3) LIMIT 1000").catch(()=>logger.error("Session cleanup failed"))},900000).unref();
 app.use(
   session({
     name: "sid",
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
-    store: new PgSession({
-      // تستخدم الجلسات اتصال PostgreSQL نفسه وسياسة الشهادة نفسها.
-      pool,
-      errorLog: () => logger.error("Session store operation failed"),
-      tableName: "session",
-      createTableIfMissing: false,
-    }),
+    store: new MySqlStore(),
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

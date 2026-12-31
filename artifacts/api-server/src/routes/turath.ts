@@ -1,3 +1,4 @@
+import { run } from "@workspace/db";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { requireUser } from "../lib/auth";
@@ -194,7 +195,7 @@ function fail(res: Response) {
 const prefix = "turath:hidden:";
 const mainOnly: RequestHandler = async (req, res, next) => {
   try {
-    const role = await db.execute(
+    const role = await run(db,
       sql`SELECT id FROM users WHERE id=${req.userId} AND is_active AND is_admin AND is_main_admin`,
     );
     if (!role.rows.length) {
@@ -209,8 +210,8 @@ const mainOnly: RequestHandler = async (req, res, next) => {
 async function accessible(id: number) {
   const b = (await catalog()).map.get(id);
   if (!b) return;
-  const hidden = await db.execute(
-    sql`SELECT 1 FROM settings WHERE key=${prefix + b.id}`,
+  const hidden = await run(db,
+    sql`SELECT 1 FROM settings WHERE \`key\`=${prefix + b.id}`,
   );
   return hidden.rows.length ? undefined : b;
 }
@@ -228,10 +229,10 @@ router.put("/turath/manage/:id", requireUser, mainOnly, async (req, res) => {
     }
     const key = prefix + id;
     if (hidden)
-      await db.execute(
-        sql`INSERT INTO settings(key,value) VALUES(${key},'1') ON CONFLICT(key) DO NOTHING`,
+      await run(db,
+        sql`INSERT INTO settings(\`key\`,value) VALUES(${key},'1') ON DUPLICATE KEY UPDATE value='1'`,
       );
-    else await db.execute(sql`DELETE FROM settings WHERE key=${key}`);
+    else await run(db,sql`DELETE FROM settings WHERE \`key\`=${key}`);
     res.json({ id, hidden });
   } catch {
     fail(res);
@@ -242,8 +243,8 @@ function listBooks(hiddenOnly: boolean): RequestHandler {
   return async (req, res) => {
     try {
       const snapshot = await catalog();
-      const rows = await db.execute(
-        sql`SELECT key FROM settings WHERE key LIKE 'turath:hidden:%'`,
+      const rows = await run(db,
+        sql`SELECT \`key\` FROM settings WHERE \`key\` LIKE 'turath:hidden:%'`,
       );
       const ids = new Set(
         rows.rows.map((row) => Number(String(row.key).slice(prefix.length))),

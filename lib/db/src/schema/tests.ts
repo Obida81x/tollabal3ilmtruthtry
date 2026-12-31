@@ -1,63 +1,63 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  serial,
+  mysqlTable,
   text,
-  timestamp,
-  integer,
+  datetime,
+  int,
   varchar,
-  jsonb,
+  json,
   index,
   boolean,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 
-export const testsTable = pgTable("tests", {
-  id: serial("id").primaryKey(),
+export const testsTable = mysqlTable("tests", {
+  id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 200 }).notNull(),
   description: text("description"),
   level: varchar("level", { length: 24 }).notNull(),
   subject: varchar("subject", { length: 32 }).notNull().default("aqeedah"),
-  createdByUserId: integer("created_by_user_id"),
-  createdAt: timestamp("created_at", { withTimezone: true })
+  createdByUserId: int("created_by_user_id"),
+  createdAt: datetime("created_at", { fsp: 3 })
     .notNull()
-    .defaultNow(),
+    .default(sql`CURRENT_TIMESTAMP(3)`),
 });
 
-export const testQuestionsTable = pgTable(
+export const testQuestionsTable = mysqlTable(
   "test_questions",
   {
-    id: serial("id").primaryKey(),
-    testId: integer("test_id")
+    id: int("id").autoincrement().primaryKey(),
+    testId: int("test_id")
       .notNull()
       .references(() => testsTable.id, { onDelete: "cascade" }),
     prompt: text("prompt").notNull(),
-    options: jsonb("options").$type<string[]>().notNull(),
-    correctIndex: integer("correct_index").notNull(),
+    options: json("options").$type<string[]>().notNull(),
+    correctIndex: int("correct_index").notNull(),
     explanation: text("explanation"),
-    order: integer("order").notNull().default(0),
+    order: int("order").notNull().default(0),
   },
   (t) => ({
     testIdx: index("test_questions_test_idx").on(t.testId),
   }),
 );
 
-export const testAttemptsTable = pgTable(
+export const testAttemptsTable = mysqlTable(
   "test_attempts",
   {
-    id: serial("id").primaryKey(),
-    testId: integer("test_id")
+    id: int("id").autoincrement().primaryKey(),
+    testId: int("test_id")
       .notNull()
       .references(() => testsTable.id, { onDelete: "cascade" }),
-    userId: integer("user_id")
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    score: integer("score").notNull(),
-    totalQuestions: integer("total_questions").notNull(),
-    completedAt: timestamp("completed_at", { withTimezone: true })
+    score: int("score").notNull(),
+    totalQuestions: int("total_questions").notNull(),
+    completedAt: datetime("completed_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     userIdx: index("test_attempts_user_idx").on(t.userId),

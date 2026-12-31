@@ -1,3 +1,4 @@
+import { updateOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { db, usersTable, postsTable, meetingsTable } from "@workspace/db";
@@ -85,13 +86,7 @@ router.post(
     }
     // لا تنتقل صلاحية جديدة إلى جلسة قديمة، وعلى صاحب الحساب تسجيل الدخول مجدداً.
     const updated = await db.transaction(async (tx) => {
-      const [changed] = await tx
-        .update(usersTable)
-        .set({ isAdmin: body.data.value })
-        .where(
-          and(eq(usersTable.id, targetId), eq(usersTable.isMainAdmin, false)),
-        )
-        .returning();
+      const [changed] = await updateOne(tx,usersTable,{ isAdmin: body.data.value },and(eq(usersTable.id, targetId), eq(usersTable.isMainAdmin, false)));
       if (changed) await revokeAll(tx, targetId);
       return changed;
     });
@@ -148,17 +143,11 @@ router.post(
     }
     // نعيد فرض قيود الدور داخل التحديث حتى لو تغيّر الحساب أثناء الطلب.
     const updated = await db.transaction(async (tx) => {
-      const [changed] = await tx
-        .update(usersTable)
-        .set({ isActive: body.data.value })
-        .where(
-          and(
+      const [changed] = await updateOne(tx,usersTable,{ isActive: body.data.value },and(
             eq(usersTable.id, targetId),
             eq(usersTable.isMainAdmin, false),
             me.isMainAdmin ? undefined : eq(usersTable.isAdmin, false),
-          ),
-        )
-        .returning();
+          ));
       if (changed && !changed.isActive) await revokeAll(tx, targetId);
       return changed;
     });

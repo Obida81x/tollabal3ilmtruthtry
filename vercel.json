@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://tollabal3ilm-api.onrender.com/api/:path*"
+      "destination": "https://mysql-api.example.invalid/api/:path*"
     },
     {
       "source": "/",

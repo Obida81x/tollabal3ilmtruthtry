@@ -1,25 +1,25 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  serial,
+  mysqlTable,
   text,
-  timestamp,
-  integer,
+  datetime,
+  int,
   boolean,
   varchar,
   index,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 
-export const fatawaTable = pgTable(
+export const fatawaTable = mysqlTable(
   "fatawa",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    muftiId: integer("mufti_id").references(() => usersTable.id, {
+    muftiId: int("mufti_id").references(() => usersTable.id, {
       onDelete: "set null",
     }),
     questionText: text("question_text").notNull(),
@@ -28,10 +28,10 @@ export const fatawaTable = pgTable(
     answerText: text("answer_text"),
     answerAudioUrl: text("answer_audio_url"),
     status: varchar("status", { length: 20 }).notNull().default("pending"),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
-    answeredAt: timestamp("answered_at", { withTimezone: true }),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+    answeredAt: datetime("answered_at", { fsp: 3 }),
   },
   (t) => ({
     userIdx: index("fatawa_user_idx").on(t.userId),
@@ -40,21 +40,21 @@ export const fatawaTable = pgTable(
   }),
 );
 
-export const fatwaNotificationsTable = pgTable(
+export const fatwaNotificationsTable = mysqlTable(
   "fatwa_notifications",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    fatwaId: integer("fatwa_id")
+    fatwaId: int("fatwa_id")
       .notNull()
       .references(() => fatawaTable.id, { onDelete: "cascade" }),
     type: varchar("type", { length: 50 }).notNull(),
     isRead: boolean("is_read").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     userIdx: index("fatwa_notifications_user_idx").on(t.userId),
@@ -62,20 +62,20 @@ export const fatwaNotificationsTable = pgTable(
   }),
 );
 
-export const muftiAssignmentsTable = pgTable(
+export const muftiAssignmentsTable = mysqlTable(
   "mufti_assignments",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" })
       .unique(),
-    assignedBy: integer("assigned_by")
+    assignedBy: int("assigned_by")
       .notNull()
       .references(() => usersTable.id),
-    assignedAt: timestamp("assigned_at", { withTimezone: true })
+    assignedAt: datetime("assigned_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
     isActive: boolean("is_active").notNull().default(true),
   },
   (t) => ({

@@ -16,20 +16,13 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-// بداية ترقية الحماية قبل استقبال الطلبات. الفشل يوقف النسخة الجديدة دون طباعة بيانات الاتصال.
-import { pool } from "@workspace/db";
-declare const __ACCOUNT_SQL__: string;
-try {
-  await pool.query(__ACCOUNT_SQL__);
-  logger.info("Account security schema ready");
-} catch {
-  logger.error("Account security migration failed");
-  process.exit(1);
-}
-// نهاية الترقية
+// لا ننفذ تغييرات على البنية عند تشغيل الخادم.
+import {pool} from "@workspace/db";
+const [ready]=await pool.query("SELECT version FROM tollab_schema WHERE version=1");
+if(!Array.isArray(ready)||ready.length!==1)throw Error("Run MySQL setup on a new database");
 // لا نؤخّر بدء الموقع أثناء التحقق من خدمة الإشعارات.
 void configurePush();
-app.listen(port, (err) => {
+app.listen(port, process.env.NODE_ENV==="test"?"127.0.0.1":"0.0.0.0", (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);

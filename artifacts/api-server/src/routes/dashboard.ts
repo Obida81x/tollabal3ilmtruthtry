@@ -17,16 +17,16 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
   const viewerId = getUserId(req);
 
   const [memberCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
+    .select({ c: sql<number>`count(*)` })
     .from(usersTable);
   const [postCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
+    .select({ c: sql<number>`count(*)` })
     .from(postsTable);
   const [bookCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
+    .select({ c: sql<number>`count(*)` })
     .from(booksTable);
   const [meetingCountRow] = await db
-    .select({ c: sql<number>`count(*)::int` })
+    .select({ c: sql<number>`count(*)` })
     .from(meetingsTable);
 
   const recent = await db
@@ -43,7 +43,7 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
       : await db
           .select({
             postId: postLikesTable.postId,
-            count: sql<number>`count(*)::int`,
+            count: sql<number>`count(*)`,
           })
           .from(postLikesTable)
           .where(

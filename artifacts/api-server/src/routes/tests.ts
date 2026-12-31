@@ -1,3 +1,4 @@
+import { insertOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { asc, desc, eq, sql, and } from "drizzle-orm";
 import {
@@ -66,7 +67,7 @@ router.get("/tests", async (req, res): Promise<void> => {
   const counts = await db
     .select({
       testId: testQuestionsTable.testId,
-      count: sql<number>`count(*)::int`,
+      count: sql<number>`count(*)`,
     })
     .from(testQuestionsTable)
     .groupBy(testQuestionsTable.testId);
@@ -106,7 +107,7 @@ router.post("/tests", requireUser, async (req, res): Promise<void> => {
   }
   // نثبت رأس الاختبار وأسئلته معاً حتى لا يظهر اختبار ناقص عند الفشل.
   const test=await db.transaction(async tx=>{
-    const [created]=await tx.insert(testsTable).values({title,description:description??null,level,subject,createdByUserId:userId}).returning()
+    const [created]=await insertOne(tx,testsTable,{title,description:description??null,level,subject,createdByUserId:userId})
     if(!created)throw Error("test creation failed")
     await tx.insert(testQuestionsTable).values(questions.map((q,idx)=>({
       testId:created.id,prompt:q.prompt,options:q.options,correctIndex:q.correctIndex,explanation:q.explanation??null,order:idx
@@ -129,9 +130,9 @@ router.get("/tests/leaderboard", async (_req, res): Promise<void> => {
   const rows = await db
     .select({
       user: usersTable,
-      totalScore: sql<number>`sum(${testAttemptsTable.score})::int`,
-      attemptsCount: sql<number>`count(*)::int`,
-      bestPercentage: sql<number>`max((${testAttemptsTable.score}::float / nullif(${testAttemptsTable.totalQuestions}, 0)) * 100)::int`,
+      totalScore: sql<number>`sum(${testAttemptsTable.score})`,
+      attemptsCount: sql<number>`count(*)`,
+      bestPercentage: sql<number>`round(max((${testAttemptsTable.score} / nullif(${testAttemptsTable.totalQuestions}, 0)) * 100))`,
     })
     .from(testAttemptsTable)
     .innerJoin(usersTable, eq(usersTable.id, testAttemptsTable.userId))
@@ -235,15 +236,12 @@ router.post(
       };
     });
 
-    const [attempt] = await db
-      .insert(testAttemptsTable)
-      .values({
+    const [attempt] = await insertOne(db,testAttemptsTable,{
         testId: params.data.id,
         userId,
         score,
         totalQuestions: questions.length,
-      })
-      .returning();
+      });
 
     const percentage =
       questions.length === 0

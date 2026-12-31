@@ -1,49 +1,52 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable, uuid,
-  serial,
+  mysqlTable,
+  char,
   text,
-  timestamp,
-  integer,
+  datetime,
+  int,
   varchar,
   index,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 
-export const chatGroupsTable = pgTable(
+export const chatGroupsTable = mysqlTable(
   "chat_groups",
   {
-    id: serial("id").primaryKey(),
+    id: int("id").autoincrement().primaryKey(),
     name: varchar("name", { length: 100 }).notNull(),
     description: text("description"),
     gender: varchar("gender", { length: 16 }).notNull(),
     coverImageUrl: text("cover_image_url"),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     genderIdx: index("chat_groups_gender_idx").on(t.gender),
   }),
 );
 
-export const chatMessagesTable = pgTable(
+export const chatMessagesTable = mysqlTable(
   "chat_messages",
   {
-    id: serial("id").primaryKey(),
-    groupId: integer("group_id")
+    id: int("id").autoincrement().primaryKey(),
+    groupId: int("group_id")
       .notNull()
       .references(() => chatGroupsTable.id, { onDelete: "cascade" }),
-    userId: integer("user_id")
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    content: text("content").notNull().default(""),
-    assetId: uuid("asset_id"),
-    audioUrl: text("audio_url"),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    content: text("content")
       .notNull()
-      .defaultNow(),
+      .default(sql`('')`),
+    assetId: char("asset_id", { length: 36 }).unique(),
+    audioUrl: text("audio_url"),
+    createdAt: datetime("created_at", { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     groupIdx: index("chat_messages_group_idx").on(t.groupId),

@@ -1,3 +1,4 @@
+import { insertOne, run } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { desc, eq, sql, and, type SQLWrapper } from "drizzle-orm";
 
@@ -42,7 +43,7 @@ async function fetchPostsWithMeta(postIds: number[], viewerId: number | null) {
   const counts = await db
     .select({
       postId: postLikesTable.postId,
-      count: sql<number>`count(*)::int`,
+      count: sql<number>`count(*)`,
     })
     .from(postLikesTable)
     .where(inIds(postLikesTable.postId, postIds))
@@ -92,8 +93,8 @@ function postSearch(input: unknown, own = false) {
   if (!words.length) return sql`false`;
   const source = own ? postsTable.content
     : sql`concat_ws(' ', ${postsTable.content}, ${usersTable.displayName}, ${usersTable.username})`;
-  const normalized = sql`lower(translate(regexp_replace(${source}, '[ـً-ٰٟ]', '', 'g'), 'أإآٱى', 'ااااي'))`;
-  return and(...words.map(word => sql`strpos(${normalized}, ${word}) > 0`));
+  const normalized = sql`lower(replace(replace(replace(replace(replace(regexp_replace(${source}, '[ـً-ٰٟ]', ''),'أ','ا'),'إ','ا'),'آ','ا'),'ٱ','ا'),'ى','ي'))`;
+  return and(...words.map(word => sql`instr(${normalized}, ${word}) > 0`));
 }
 
 // منشورات صاحب الجلسة فقط مع تصفح الأقدم بعد أول صفحة
@@ -102,7 +103,7 @@ router.get("/profile/posts",requireUser,async(req,res)=>{
  if (search === null) { res.sendStatus(400); return; }
  const before=Number(req.query.before??2147483648)
  if(!Number.isSafeInteger(before)||before<1||before>2147483648){res.sendStatus(400);return}
- const ids=await db.select({id:postsTable.id}).from(postsTable).where(and(search,eq(postsTable.userId,req.userId!),sql`${postsTable.id}<${before}::bigint`)).orderBy(desc(postsTable.id)).limit(25)
+ const ids=await db.select({id:postsTable.id}).from(postsTable).where(and(search,eq(postsTable.userId,req.userId!),sql`${postsTable.id}<${before}`)).orderBy(desc(postsTable.id)).limit(25)
  res.set("Cache-Control","private, no-store").json({posts:await fetchPostsWithMeta(ids.slice(0,24).map(p=>p.id),req.userId!),next:ids.length>24?ids[23]!.id:null})
 })
 router.get("/posts", async (req, res): Promise<void> => {
@@ -163,16 +164,13 @@ router.post("/posts", requireUser, async (req, res): Promise<void> => {
       return;
     }
   }
-  const [post] = await db
-    .insert(postsTable)
-    .values({
+  const [post] = await insertOne(db,postsTable,{
       userId,
       content: parsed.data.content,
       imageUrl: parsed.data.imageUrl ?? null,
       videoUrl: parsed.data.videoUrl ?? null,
       audioUrl,
-    })
-    .returning();
+    });
   if (!post) {
     res.status(500).json({ error: "Failed to create post" });
     return;
@@ -292,7 +290,7 @@ router.post(
     }
 
     // نتحقق من الحسابين لحظة الإدخال في أمر واحد، بلا استثناء للمشرف أو ثقة ببيانات الواجهة.
-    const result = await db.execute(sql`
+    const result = await run(db,sql`
       INSERT INTO post_comments (post_id, user_id, content)
       SELECT p.id, writer.id, ${bodyParsed.data.content}
       FROM posts p
@@ -300,9 +298,9 @@ router.post(
       JOIN users writer ON writer.id = ${userId}
       WHERE p.id = ${postId} AND writer.gender IN ('male', 'female')
         AND owner.gender = writer.gender
-      RETURNING id, post_id AS "postId", user_id AS "userId", content, created_at AS "createdAt"
+
     `);
-    const comment = result.rows[0];
+    const [comment] = result.changed ? await db.select().from(postCommentsTable).where(eq(postCommentsTable.id,result.id)) : [];
     if (!comment) {
       res.status(403).json({ code: "COMMENT_NOT_ALLOWED", error: "التعليق متاح بين أعضاء من الجنس نفسه فقط." });
       return;

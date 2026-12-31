@@ -1,3 +1,4 @@
+import { insertOne, updateOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, isNotNull } from "drizzle-orm";
 import { db, meetingsTable, usersTable } from "@workspace/db";
@@ -80,9 +81,7 @@ router.post("/meetings", requireUser, async (req, res): Promise<void> => {
     });
     return;
   }
-  const [row] = await db
-    .insert(meetingsTable)
-    .values({
+  const [row] = await insertOne(db,meetingsTable,{
       title: parsed.data.title,
       description: parsed.data.description ?? null,
       scholar: parsed.data.scholar,
@@ -91,8 +90,7 @@ router.post("/meetings", requireUser, async (req, res): Promise<void> => {
       scheduledFor: parsed.data.scheduledFor ?? null,
       durationMinutes: parsed.data.durationMinutes ?? null,
       createdByUserId: userId,
-    })
-    .returning();
+    });
   if (!row) {
     res.status(500).json({ error: "Failed to create live broadcast" });
     return;
@@ -165,9 +163,7 @@ router.post(
         return;
       }
     }
-    const [row] = await db
-      .insert(meetingsTable)
-      .values({
+    const [row] = await insertOne(db,meetingsTable,{
         title: parsed.data.title,
         description: parsed.data.description ?? null,
         scholar: parsed.data.scholar,
@@ -179,8 +175,7 @@ router.post(
         durationMinutes: parsed.data.durationMinutes ?? null,
         coverImageUrl: parsed.data.coverImageUrl ?? null,
         createdByUserId: me.id,
-      })
-      .returning();
+      });
     if (!row) {
       res.status(500).json({ error: "Failed to create meeting." });
       return;
@@ -243,11 +238,7 @@ router.patch(
       update.durationMinutes = body.data.durationMinutes ?? null;
     if (body.data.coverImageUrl !== undefined)
       update.coverImageUrl = body.data.coverImageUrl ?? null;
-    const [updated] = await db
-      .update(meetingsTable)
-      .set(update)
-      .where(eq(meetingsTable.id, params.data.id))
-      .returning();
+    const [updated] = await updateOne(db,meetingsTable,update,eq(meetingsTable.id, params.data.id));
     res.json(serializeMeeting(updated!));
   },
 );

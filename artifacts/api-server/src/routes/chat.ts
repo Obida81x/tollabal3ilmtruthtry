@@ -1,3 +1,4 @@
+import { insertOne, run } from "@workspace/db";
 import {notifyDevices} from "../lib/push";
 import { Router, type IRouter } from "express";
 import { asc, desc, eq, sql } from "drizzle-orm";
@@ -44,7 +45,7 @@ async function viewerInfo(req: import("express").Request): Promise<{ gender: str
 async function serializeGroup(g: typeof chatGroupsTable.$inferSelect) {
   const [memberAgg] = await db
     .select({
-      members: sql<number>`count(distinct ${chatMessagesTable.userId})::int`,
+      members: sql<number>`count(distinct ${chatMessagesTable.userId})`,
       lastAt: sql<Date | null>`max(${chatMessagesTable.createdAt})`,
     })
     .from(chatMessagesTable)
@@ -80,7 +81,7 @@ router.get("/chat/groups", async (req, res): Promise<void> => {
     .where(effectiveGender ? eq(chatGroupsTable.gender, effectiveGender) : sql`false`)
     .orderBy(asc(chatGroupsTable.name));
   const result = await Promise.all(groups.map(serializeGroup));
-  const pins=req.userId?(await db.execute(sql`SELECT group_id FROM pinned_groups WHERE owner_id=${req.userId}`)).rows:[]
+  const pins=req.userId?(await run(db,sql`SELECT group_id FROM pinned_groups WHERE owner_id=${req.userId}`)).rows:[]
  res.json(result.map(g=>({...g,pinned:pins.some(p=>p.group_id===g.id)})));
 });
 
@@ -99,14 +100,11 @@ router.post("/chat/groups", requireUser, async (req, res): Promise<void> => {
 
   const { name, description, gender } = parsed.data;
   if(!info.isMainAdmin && gender!==info.gender){res.sendStatus(403);return}
-  const [group] = await db
-    .insert(chatGroupsTable)
-    .values({
+  const [group] = await insertOne(db,chatGroupsTable,{
       name,
       description: description ?? null,
       gender,
-    })
-    .returning();
+    });
 
   if (!group) {
     res.status(500).json({ error: "Failed to create halaqah group" });
@@ -229,15 +227,12 @@ router.post(
     if(!key.success||key.data&&audioUrl){res.sendStatus(400);return}
     const [msg] = await db.transaction(async tx=>{
       if(key.data&&!await claim(tx,key.data,userId))return []
-      return tx
-      .insert(chatMessagesTable)
-      .values({
+      return insertOne(tx,chatMessagesTable,{
         groupId: params.data.id,
         userId,
         content: textContent,
         audioUrl,assetId:key.data??null,
-      })
-      .returning()});
+      })});
     if (!msg) {
       res.sendStatus(409);
       return;
@@ -263,9 +258,9 @@ router.post(
 router.post("/chat/groups/:id/pin",requireUser,async(req,res)=>{
  const info=await viewerInfo(req),id=Number(req.params.id)
  if(!Number.isInteger(id)||id<=0||id>2147483647||typeof req.body?.pin!=="boolean"){res.sendStatus(400);return}
- const group=(await db.execute(sql`SELECT gender FROM chat_groups WHERE id=${id}`)).rows[0]
+ const group=(await run(db,sql`SELECT gender FROM chat_groups WHERE id=${id}`)).rows[0]
  if(!group||(!info.isMainAdmin&&group.gender!==info.gender)){res.sendStatus(403);return}
- await db.execute(req.body.pin?sql`INSERT INTO pinned_groups(owner_id,group_id) VALUES(${req.userId!},${id}) ON CONFLICT DO NOTHING`:sql`DELETE FROM pinned_groups WHERE owner_id=${req.userId!} AND group_id=${id}`)
+ await run(db,req.body.pin?sql`INSERT INTO pinned_groups(owner_id,group_id) VALUES(${req.userId!},${id}) ON DUPLICATE KEY UPDATE pinned_at=pinned_groups.pinned_at`:sql`DELETE FROM pinned_groups WHERE owner_id=${req.userId!} AND group_id=${id}`)
  res.json({ok:true})
 })
 export default router;

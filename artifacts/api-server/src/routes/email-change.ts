@@ -1,3 +1,4 @@
+import { insertOne, run } from "@workspace/db";
 import { Router } from "express";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -25,14 +26,14 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // يحجز العنوان حتى نهاية المعاملة ويعيد هل ما زال متاحاً.
 export async function lockEmail(tx: Transaction, email: string) {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
+  await run(tx,
+    sql`INSERT INTO email_locks(bucket) VALUES(CRC32(${email}) % 1024) ON DUPLICATE KEY UPDATE bucket=email_locks.bucket`,
   );
   const [owner] = await tx
     .select({ id: usersTable.id })
     .from(usersTable)
     .where(eq(usersTable.email, email))
-    .limit(1);
+    .limit(1).for("update");
   return !owner;
 }
 
@@ -118,15 +119,12 @@ emailChangeRouter.post(
             isNull(emailChangesTable.consumedAt),
           ),
         );
-      const [row] = await tx
-        .insert(emailChangesTable)
-        .values({
+      const [row] = await insertOne(tx,emailChangesTable,{
           userId: id,
           newEmail,
           codeHash: digest(id, from, newEmail, code, newCode),
           expiresAt: new Date(Date.now() + lifetime),
-        })
-        .returning({ id: emailChangesTable.id });
+        });
       return row;
     });
     if (pending === "wait") {

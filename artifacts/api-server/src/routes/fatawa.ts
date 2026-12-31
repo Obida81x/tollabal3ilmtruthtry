@@ -1,3 +1,4 @@
+import { insertOne, updateOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import {
@@ -80,17 +81,14 @@ router.post("/fatawa", requireUser, async (req, res): Promise<void> => {
 
   const muftiId = await getActiveMufti();
 
-  const [fatwa] = await db
-    .insert(fatawaTable)
-    .values({
+  const [fatwa] = await insertOne(db,fatawaTable,{
       userId,
       muftiId,
       questionText: questionText.trim(),
       category: category.trim(),
       isAnonymous: !!isAnonymous,
       status: "pending",
-    })
-    .returning();
+    });
 
   if (!fatwa) {
     res.status(500).json({ error: "Failed to submit question" });
@@ -243,17 +241,13 @@ router.post(
       res.status(400).json({ error: "Answer text or audio required" });
       return;
     }
-    const [updated] = await db
-      .update(fatawaTable)
-      .set({
+    const [updated] = await updateOne(db,fatawaTable,{
         muftiId: userId,
         answerText: answerText?.trim() ?? null,
         answerAudioUrl: answerAudioUrl ?? null,
         status: "answered",
         answeredAt: new Date(),
-      })
-      .where(eq(fatawaTable.id, id))
-      .returning();
+      },eq(fatawaTable.id, id));
     // Notify questioner
     if (updated) {
       await db.insert(fatwaNotificationsTable).values({
@@ -294,19 +288,12 @@ router.post(
       res.status(400).json({ error: "Can only publish answered fatawa" });
       return;
     }
-    const [updated] = await db
-      .update(fatawaTable)
-      // موافقة السائل تخص النسخة التي قرأها فقط.
-      .set({ status: "published" })
-      .where(
-        and(
+    const [updated] = await updateOne(db,fatawaTable,{ status: "published" },and(
           eq(fatawaTable.id, id),
           eq(fatawaTable.status, "answered"),
           eq(fatawaTable.userId, userId),
           eq(fatawaTable.answeredAt, fatwa.answeredAt!),
-        ),
-      )
-      .returning();
+        ));
     if (!updated) {
       res.sendStatus(409);
       return;

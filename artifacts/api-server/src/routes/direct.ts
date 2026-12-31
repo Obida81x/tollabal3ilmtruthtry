@@ -1,3 +1,4 @@
+import { run } from "@workspace/db";
 import {notifyDevices} from "../lib/push";
 import { Router } from "express";
 import { db } from "@workspace/db";
@@ -15,7 +16,7 @@ router.use("/direct", requireUser, (_req, res, next) => {
 });
 router.get("/direct", async (req, res) => {
   const me = req.userId!;
-  const result = await db.execute(sql`
+  const result = await run(db,sql`
  WITH recent AS (
  SELECT recipient_id AS peer,max(id) AS latest FROM direct_messages WHERE sender_id=${me} AND section=(SELECT gender FROM users WHERE id=${me}) GROUP BY recipient_id
  UNION ALL
@@ -59,24 +60,24 @@ async function thread(
   }
   const result = await db.transaction(async (tx) => {
     // أقفال مشتركة تمنع تغيير القسم بين التحقق والكتابة.
-    const pair = await tx.execute(
+    const pair = await run(tx,
       sql`SELECT id,gender,display_name AS "displayName",username,avatar_url AS "avatarUrl" FROM users WHERE id IN (${me},${peer}) AND is_active AND gender IN ('male','female') ORDER BY id FOR SHARE`,
     );
     if (pair.rows.length !== 2 || pair.rows[0]!.gender !== pair.rows[1]!.gender)
       return null;
-    if((await tx.execute(sql`SELECT 1 FROM member_blocks WHERE (owner_id=${me} AND peer_id=${peer}) OR (peer_id=${me} AND owner_id=${peer})`)).rows.length)return null;
+    if((await run(tx,sql`SELECT 1 FROM member_blocks WHERE (owner_id=${me} AND peer_id=${peer}) OR (peer_id=${me} AND owner_id=${peer})`)).rows.length)return null;
     const section = String(pair.rows[0]!.gender);
     if (writing) {
       if(attachment.data&&!await claim(tx,attachment.data,me))return null;
-      await tx.execute(
+      await run(tx,
         sql`INSERT INTO direct_messages(sender_id,recipient_id,section,content,asset_id) VALUES (${me},${peer},${section},${body.data!},${attachment.data??null})`,
       );
       return { ok: true };
     }
     const messages =
-      await tx.execute(sql`SELECT id,content,asset_id AS "assetId",(SELECT mime FROM room_assets WHERE id=asset_id) AS mime,sender_id AS "userId",created_at AS "createdAt" FROM direct_messages WHERE section=${section}
+      await run(tx,sql`SELECT id,content,asset_id AS "assetId",(SELECT mime FROM room_assets WHERE id=asset_id) AS mime,sender_id AS "userId",created_at AS "createdAt" FROM direct_messages WHERE section=${section}
    AND ((sender_id=${me} AND recipient_id=${peer}) OR (sender_id=${peer} AND recipient_id=${me}))
-   AND id<${before}::bigint ORDER BY id DESC LIMIT 51`);
+   AND id<${before} ORDER BY id DESC LIMIT 51`);
     return {
       peer: pair.rows.find((u) => u.id === peer),
       messages: messages.rows.slice(0, 50).reverse(),

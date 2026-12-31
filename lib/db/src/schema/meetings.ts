@@ -1,36 +1,35 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  serial,
+  mysqlTable,
   text,
-  timestamp,
-  integer,
+  datetime,
+  int,
   varchar,
   index,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 
-export const meetingsTable = pgTable(
+export const meetingsTable = mysqlTable(
   "meetings",
   {
-    id: serial("id").primaryKey(),
+    id: int("id").autoincrement().primaryKey(),
     title: varchar("title", { length: 200 }).notNull(),
     description: text("description"),
     scholar: varchar("scholar", { length: 120 }).notNull(),
     kind: varchar("kind", { length: 16 }).notNull(),
     videoUrl: text("video_url"),
     liveUrl: text("live_url"),
-    scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
-    durationMinutes: integer("duration_minutes"),
+    scheduledFor: datetime("scheduled_for", { fsp: 3 }),
+    durationMinutes: int("duration_minutes"),
     coverImageUrl: text("cover_image_url"),
-    createdByUserId: integer("created_by_user_id").references(
-      () => usersTable.id,
-      { onDelete: "set null" },
-    ),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdByUserId: int("created_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     kindIdx: index("meetings_kind_idx").on(t.kind),

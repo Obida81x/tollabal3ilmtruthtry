@@ -16,11 +16,6 @@ async function buildAll() {
 
   await esbuild({
     entryPoints: [path.resolve(artifactDir, "src/index.ts")],
-    // نضمّن ملف الترقية المعتمد نفسه في حزمة الخادم.
-    define: { __ACCOUNT_SQL__: JSON.stringify((await Promise.all(
-      ["account-security.sql", "direct-messages.sql", "post-comments.sql", "launch.sql","social.sql","quizzes.sql","mobile-push.sql"].map(file =>
-        readFile(path.resolve(artifactDir,"../../lib/db/migrations",file),"utf8"))
-    )).join("\n")) },
     platform: "node",
     bundle: true,
     format: "esm",
@@ -52,7 +47,7 @@ async function buildAll() {
       "dtrace-provider",
       "isolated-vm",
       "lightningcss",
-      "pg-native",
+
       "oracledb",
       "mongodb-client-encryption",
       "nodemailer",
@@ -85,7 +80,7 @@ async function buildAll() {
       "kerberos",
       "leveldown",
       "miniflare",
-      "mysql2",
+
       "newrelic",
       "odbc",
       "piscina",

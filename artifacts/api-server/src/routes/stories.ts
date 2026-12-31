@@ -1,3 +1,4 @@
+import { insertOne, run } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { sql,desc, eq, gte } from "drizzle-orm";
 import { db, storiesTable, usersTable } from "@workspace/db";
@@ -56,16 +57,13 @@ router.post("/stories", requireUser, async (req, res): Promise<void> => {
     return;
   }
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const [row] = await db
-    .insert(storiesTable)
-    .values({
+  const [row] = await insertOne(db,storiesTable,{
       userId,
       content: parsed.data.content,
       audioUrl:audio,imageUrl: parsed.data.imageUrl ?? null,
       videoUrl: parsed.data.videoUrl ?? null,
       expiresAt,
-    })
-    .returning();
+    });
   if (!row) {
     res.status(500).json({ error: "Failed to create story" });
     return;
@@ -86,12 +84,12 @@ router.route("/stories/:id/views").all(requireUser,async(req,res)=>{
  const id=Number(req.params.id),me=req.userId!
  if(!Number.isInteger(id)||id<1||id>2147483647){res.sendStatus(400);return}
  if(req.method==="POST"){
- await db.execute(sql`INSERT INTO story_views(story_id,viewer_id) SELECT id,${me} FROM stories WHERE id=${id} AND expires_at>now() AND user_id<>${me} ON CONFLICT DO NOTHING`)
+ await run(db,sql`INSERT INTO story_views(story_id,viewer_id) SELECT id,${me} FROM stories WHERE id=${id} AND expires_at>now() AND user_id<>${me} ON DUPLICATE KEY UPDATE viewed_at=story_views.viewed_at`)
  res.sendStatus(204);return}
  if(req.method!=="GET"){res.sendStatus(405);return}
- const [owned]=(await db.execute(sql`SELECT id FROM stories WHERE id=${id} AND expires_at>now() AND user_id=${me}`)).rows
+ const [owned]=(await run(db,sql`SELECT id FROM stories WHERE id=${id} AND expires_at>now() AND user_id=${me}`)).rows
  if(!owned){res.sendStatus(403);return}
- const list=await db.execute(sql`SELECT u.id,u.display_name AS name,u.username FROM story_views v JOIN users u ON v.viewer_id=u.id WHERE story_id=${id} ORDER BY viewed_at DESC`)
+ const list=await run(db,sql`SELECT u.id,u.display_name AS name,u.username FROM story_views v JOIN users u ON v.viewer_id=u.id WHERE story_id=${id} ORDER BY viewed_at DESC`)
  res.json(list.rows)
 })
 export default router;

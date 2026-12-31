@@ -1,3 +1,4 @@
+import { updateOne, insertOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import {
@@ -93,16 +94,9 @@ router.post(
 
     let assignment;
     if (existing.length > 0) {
-      [assignment] = await db
-        .update(muftiAssignmentsTable)
-        .set({ isActive: true, assignedBy: admin.id, assignedAt: new Date() })
-        .where(eq(muftiAssignmentsTable.userId, userId))
-        .returning();
+      [assignment] = await updateOne(db,muftiAssignmentsTable,{ isActive: true, assignedBy: admin.id, assignedAt: new Date() },eq(muftiAssignmentsTable.userId, userId));
     } else {
-      [assignment] = await db
-        .insert(muftiAssignmentsTable)
-        .values({ userId, assignedBy: admin.id })
-        .returning();
+      [assignment] = await insertOne(db,muftiAssignmentsTable,{ userId, assignedBy: admin.id });
     }
 
     // Set isMufti flag on user

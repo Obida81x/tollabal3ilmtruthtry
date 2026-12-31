@@ -1,3 +1,4 @@
+import { insertOne } from "@workspace/db";
 import {
   db,
   chatGroupsTable,
@@ -11,7 +12,7 @@ import { sql } from "drizzle-orm";
 // بداية البيانات التجريبية: لا ننشئ حسابات إدارية ولا نرفع صلاحية أي اسم موجود.
 async function main(): Promise<void> {
   const [{ count }] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(testsTable);
   if ((count ?? 0) > 0) {
     console.log("Seed already applied.");
@@ -198,33 +199,24 @@ async function main(): Promise<void> {
   ]);
 
   console.log("Seeding tests...");
-  const [beginner] = await db
-    .insert(testsTable)
-    .values({
+  const [beginner] = await insertOne(db,testsTable,{
       title: "Foundations of Tawheed",
       description:
         "Test your understanding of the categories of Tawheed and its core principles.",
       level: "beginner",
-    })
-    .returning();
-  const [intermediate] = await db
-    .insert(testsTable)
-    .values({
+    });
+  const [intermediate] = await insertOne(db,testsTable,{
       title: "The Names and Attributes of Allah",
       description:
         "Questions on the creed of Ahl as-Sunnah regarding al-Asma' wa as-Sifat.",
       level: "intermediate",
-    })
-    .returning();
-  const [advanced] = await db
-    .insert(testsTable)
-    .values({
+    });
+  const [advanced] = await insertOne(db,testsTable,{
       title: "The Methodology of the Salaf",
       description:
         "Advanced questions on the manhaj of the first three generations and matters of bid'ah.",
       level: "advanced",
-    })
-    .returning();
+    });
 
   if (!beginner || !intermediate || !advanced) {
     throw new Error("Failed to insert tests");

@@ -1,3 +1,4 @@
+import { insertOne, updateOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { db, usersTable, adminApplicationsTable } from "@workspace/db";
@@ -53,9 +54,7 @@ router.post("/admin-applications", async (req, res): Promise<void> => {
     return;
   }
 
-  const [app] = await db
-    .insert(adminApplicationsTable)
-    .values({
+  const [app] = await insertOne(db,adminApplicationsTable,{
       userId: viewer.id,
       fullName,
       age,
@@ -63,8 +62,7 @@ router.post("/admin-applications", async (req, res): Promise<void> => {
       notes: notes ?? null,
       reasons,
       status: "pending",
-    })
-    .returning();
+    });
 
   // Notify the main admin by email
   const [mainAdmin] = await db
@@ -149,10 +147,7 @@ router.patch("/admin-applications/:id", async (req, res): Promise<void> => {
 
   // بداية القرار: الاعتماد وتغيير الدور وإبطال الجلسات تتم معاً مرة واحدة.
   const reviewed = await db.transaction(async tx => {
-    const [decision] = await tx.update(adminApplicationsTable)
-      .set({ status, reviewedById: viewer.id, reviewedAt: new Date() })
-      .where(and(eq(adminApplicationsTable.id, appId), eq(adminApplicationsTable.status, "pending")))
-      .returning({ id: adminApplicationsTable.id });
+    const [decision] = await updateOne(tx,adminApplicationsTable,{ status, reviewedById: viewer.id, reviewedAt: new Date() },and(eq(adminApplicationsTable.id, appId), eq(adminApplicationsTable.status, "pending")));
     if (!decision) return false;
     if (status === "approved") {
       await tx.update(usersTable).set({ isAdmin: true }).where(eq(usersTable.id, app.userId));

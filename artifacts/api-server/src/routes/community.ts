@@ -1,3 +1,4 @@
+import { duplicate } from "@workspace/db";
 import { Router } from "express";
 import {
   db,
@@ -93,9 +94,7 @@ router.post("/profile/gender-request", requireUser, async (req, res) => {
       .values({
         key,
         value: JSON.stringify({ target: gender, reason: reason.data }),
-      })
-      .onConflictDoNothing()
-      .returning({ id: settings.id });
+      }).then(()=>[true]).catch((error:unknown)=>{if(duplicate(error))return [];throw error});
   });
   if (!saved.length) {
     res.sendStatus(409);
@@ -125,8 +124,7 @@ router.put("/management/stores", async (req, res) => {
   await db
     .insert(settings)
     .values({ key: storeKey, value })
-    .onConflictDoUpdate({
-      target: settings.key,
+    .onDuplicateKeyUpdate({
       set: { value, updatedAt: new Date() },
     });
   res.json(data.data);
@@ -141,7 +139,7 @@ router.get("/management/gender", async (_req, res) => {
       request: settings.id,
     })
     .from(settings)
-    .innerJoin(users, sql`${settings.key} = 'gender:' || ${users.id}::text`)
+    .innerJoin(users, sql`${settings.key} = concat('gender:',${users.id})`)
     .where(like(settings.key, "gender:%"));
   res
     .set("Cache-Control", "no-store")
@@ -166,7 +164,7 @@ router.post("/management/gender", async (req, res) => {
   }
   const ok = await db.transaction(async (tx) => {
     const [row] = await tx
-      .delete(settings)
+      .select().from(settings)
       .where(
         and(
           eq(settings.key, "gender:" + id),
@@ -174,8 +172,9 @@ router.post("/management/gender", async (req, res) => {
           approve ? sql`${settings.value} NOT IN ('male','female')` : undefined,
         ),
       )
-      .returning();
+      .for("update");
     if (!row) return false;
+    await tx.delete(settings).where(eq(settings.id,row.id));
     const data = readRequest(row.value);
     if (approve) {
       if (!data?.reason) return false;

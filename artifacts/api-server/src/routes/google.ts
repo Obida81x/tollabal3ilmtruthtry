@@ -1,3 +1,4 @@
+import { duplicate } from "@workspace/db";
 import { Router } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { randomBytes, createHash } from "node:crypto";
@@ -131,9 +132,7 @@ router.get("/google/callback", async (req, res) => {
     if (flow.linkId) {
       const inserted = await db
         .insert(settingsTable)
-        .values({ key, value: String(id) })
-        .onConflictDoNothing()
-        .returning();
+        .values({ key, value: String(id) }).then(()=>[true]).catch((error:unknown)=>{if(duplicate(error))return [];throw error});
       if (!inserted.length && binding?.value !== String(id)) {
         fail();
         return;

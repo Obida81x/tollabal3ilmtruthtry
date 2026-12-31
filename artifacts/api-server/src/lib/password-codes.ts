@@ -1,3 +1,4 @@
+import { insertOne } from "@workspace/db";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, usersTable, passwordResetsTable, type User } from "@workspace/db";
@@ -41,14 +42,11 @@ export async function issueCode(user: User, purpose: Purpose) {
           isNull(passwordResetsTable.consumedAt),
         ),
       );
-    const [row] = await tx
-      .insert(passwordResetsTable)
-      .values({
+    const [row] = await insertOne(tx,passwordResetsTable,{
         userId: user.id,
         codeHash: fingerprint(user, purpose, code),
         expiresAt: new Date(Date.now() + 600_000),
-      })
-      .returning({ id: passwordResetsTable.id });
+      });
     return row;
   });
   if (!pending) return false;

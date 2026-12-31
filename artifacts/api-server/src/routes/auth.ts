@@ -1,3 +1,4 @@
+import { duplicate, insertOne } from "@workspace/db";
 import { Router, type IRouter } from "express";
 
 import { and, eq } from "drizzle-orm";
@@ -67,9 +68,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   const { hash, salt } = hashPassword(password);
   const user = await db.transaction(async (tx) => {
     if (!(await lockEmail(tx, normalizedEmail))) return null;
-    const [created] = await tx
-      .insert(usersTable)
-      .values({
+    const [created] = await insertOne(tx,usersTable,{
         username: normalized,
         displayName,
         email: normalizedEmail,
@@ -78,15 +77,14 @@ router.post("/auth/register", async (req, res): Promise<void> => {
         bio: bio ?? null,
         passwordHash: hash,
         passwordSalt: salt,
-      })
-      .returning();
+      });
     if(pending&&created)await tx.insert(settingsTable).values({key:pending.key,value:String(created.id)})
     return created;
-  });
+  }).catch((error:unknown)=>{if(duplicate(error))return null;throw error});
   if (user === null) {
     res
       .status(409)
-      .json({ error: "An account with this email already exists" });
+      .json({ error: "Username or email already in use" });
     return;
   }
   // نهاية حجز البريد

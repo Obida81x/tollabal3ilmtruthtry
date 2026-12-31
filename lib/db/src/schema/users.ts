@@ -1,23 +1,23 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  serial,
-  integer,
+  mysqlTable,
+  int,
   text,
-  timestamp,
+  datetime,
   varchar,
   index,
   boolean,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const usersTable = pgTable(
+export const usersTable = mysqlTable(
   "users",
   {
-    id: serial("id").primaryKey(),
+    id: int("id").autoincrement().primaryKey(),
     username: varchar("username", { length: 32 }).notNull().unique(),
     displayName: varchar("display_name", { length: 60 }).notNull(),
-    email: varchar("email", { length: 254 }),
+    email: varchar("email", { length: 254 }).unique(),
     gender: varchar("gender", { length: 16 }).notNull(),
     country: text("country"),
     bio: text("bio"),
@@ -28,9 +28,9 @@ export const usersTable = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     passwordHash: text("password_hash").notNull(),
     passwordSalt: text("password_salt").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     usernameIdx: index("users_username_idx").on(t.username),
@@ -39,18 +39,18 @@ export const usersTable = pgTable(
   }),
 );
 
-export const userTokensTable = pgTable(
+export const userTokensTable = mysqlTable(
   "user_tokens",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    expiresAt: datetime("expires_at", { fsp: 3 }).notNull(),
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     tokenHashIdx: index("user_tokens_hash_idx").on(t.tokenHash),
@@ -61,18 +61,18 @@ export const userTokensTable = pgTable(
 
 export type UserToken = typeof userTokensTable.$inferSelect;
 
-export const passwordResetsTable = pgTable(
+export const passwordResetsTable = mysqlTable(
   "password_resets",
   {
-    id: serial("id").primaryKey(),
-    userId: serial("user_id").notNull(),
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id").notNull(),
     codeHash: text("code_hash").notNull(),
-    attempts: integer("attempts").notNull().default(0),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    consumedAt: timestamp("consumed_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true })
+    attempts: int("attempts").notNull().default(0),
+    expiresAt: datetime("expires_at", { fsp: 3 }).notNull(),
+    consumedAt: datetime("consumed_at", { fsp: 3 }),
+    createdAt: datetime("created_at", { fsp: 3 })
       .notNull()
-      .defaultNow(),
+      .default(sql`CURRENT_TIMESTAMP(3)`),
   },
   (t) => ({
     userIdx: index("password_resets_user_idx").on(t.userId),
@@ -89,9 +89,13 @@ export type User = typeof usersTable.$inferSelect;
 export type PasswordReset = typeof passwordResetsTable.$inferSelect;
 
 // بداية عدادات الحماية: المفتاح بصمة مؤقتة بدل حفظ اسم الحساب أو عنوان الشبكة.
-export const authLimitsTable = pgTable("auth_limits", {
-  bucket: varchar("bucket", { length: 64 }).primaryKey(),
-  attempts: integer("attempts").notNull().default(0),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-}, (table) => [index("auth_limits_expiry").on(table.expiresAt)]);
+export const authLimitsTable = mysqlTable(
+  "auth_limits",
+  {
+    bucket: varchar("bucket", { length: 64 }).primaryKey(),
+    attempts: int("attempts").notNull().default(0),
+    expiresAt: datetime("expires_at", { fsp: 3 }).notNull(),
+  },
+  (table) => [index("auth_limits_expiry").on(table.expiresAt)],
+);
 // نهاية عدادات الحماية
