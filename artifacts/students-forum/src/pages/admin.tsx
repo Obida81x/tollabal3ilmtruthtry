@@ -1376,9 +1376,6 @@ export default function AdminPage() {
               <TabsTrigger value="lessons" data-testid="tab-admin-lessons">
                 {t("admin.tabs.lessons")}
               </TabsTrigger>
-              <TabsTrigger value="books" data-testid="tab-admin-books">
-                {t("admin.tabs.books")}
-              </TabsTrigger>
               {me.isMainAdmin && (
                 <TabsTrigger value="applications" data-testid="tab-admin-applications">
                   {t("admin.tabs.applications")}
@@ -1410,9 +1407,6 @@ export default function AdminPage() {
             </TabsContent>
             <TabsContent value="lessons">
               <AdminLessons />
-            </TabsContent>
-            <TabsContent value="books">
-              <AdminBooks />
             </TabsContent>
             {me.isMainAdmin && (
               <TabsContent value="applications">

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { FiSearch, FiX, FiExternalLink } from "react-icons/fi";
+import { FiSearch, FiX } from "react-icons/fi";
 import { useTranslation } from "@/lib/i18n";
 import { Input } from "./ui/input";
-import { Button } from "./ui/button";
+
 
 const labels = {
   people: ["بحث بالاسم أو المعرّف", "Search by name or username"],
@@ -16,9 +16,9 @@ const labels = {
   tests: ["ابحث عن اختبار أو مادة", "Search tests or subjects"],
   fatawa: ["ابحث في الأسئلة والأجوبة", "Search questions and answers"],
 };
-export function useTerm() {
-  const [value, set] = useState("");
-  const [term, update] = useState("");
+export function useTerm(initial="") {
+  const [value, set] = useState(initial);
+  const [term, update] = useState(initial);
   useEffect(() => {
     const timer = setTimeout(() => update(value.trim()), 300);
     return () => clearTimeout(timer);
@@ -39,7 +39,7 @@ export function SectionSearch({kind, search}: {
 }) {
   const ar = useTranslation().lang === "ar";
   const hint = labels[kind][ar ? 0 : 1];
-  const q = search.value.trim();
+
   return <div role="search" className="space-y-3 mb-4 w-full">
     <div className="relative flex items-center">
       <FiSearch className="absolute start-4 text-primary pointer-events-none" size={19}/>
@@ -48,13 +48,5 @@ export function SectionSearch({kind, search}: {
       {search.value && <button type="button" aria-label={ar?"مسح البحث":"Clear search"}
         className="absolute end-1 rounded-lg p-3 text-primary hover:bg-muted" onClick={()=>search.set("")}><FiX/></button>}
     </div>
-    {kind === "books" && <div className="flex flex-wrap gap-3 items-center bg-muted p-3 rounded-xl">
-      <div className="flex-1 min-w-40">
-        <strong className="text-primary">{ar?"مكتبة تراث":"Turath Library"}</strong>
-        <p className="text-sm text-muted-foreground">{ar?"اكتب العنوان أو المؤلف أعلاه، ثم افتح تراث للقراءة وتحميل النسخة المصوّرة إن توفّرت.":"Enter a title or author above. Open Turath to read or download available scans."}</p>
-      </div>
-      <Button asChild><a href={q ? "https://turath.io/search?q=" + encodeURIComponent(q) : "https://turath.io/"}
-        target="_blank" rel="noopener noreferrer"><FiExternalLink/>{q ? (ar?"ابحث في تراث":"Search Turath") : (ar?"تصفّح تراث":"Browse Turath")}</a></Button>
-    </div>}
   </div>;
 }

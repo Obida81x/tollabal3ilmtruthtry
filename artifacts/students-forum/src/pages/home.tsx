@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { FiUsers as Users, FiFileText as Newspaper, FiBookOpen as BookOpen, FiVideo as Video, FiArrowRight as ArrowRight } from "react-icons/fi";
+import { FiUsers as Users, FiFileText as Newspaper, FiVideo as Video, FiArrowRight as ArrowRight } from "react-icons/fi";
 import { useAuth, useRequireAuth } from "@/lib/auth";
 import {
   useGetDashboardSummary,
@@ -33,7 +33,6 @@ export default function HomePage() {
   const stats = [
     { icon: Users, labelKey: "home.stat.members", value: data?.memberCount ?? 0, key: "members" },
     { icon: Newspaper, labelKey: "home.stat.posts", value: data?.postCount ?? 0, key: "posts" },
-    { icon: BookOpen, labelKey: "home.stat.books", value: data?.bookCount ?? 0, key: "books" },
     { icon: Video, labelKey: "home.stat.sittings", value: data?.meetingCount ?? 0, key: "meetings" },
   ];
 
@@ -53,7 +52,7 @@ export default function HomePage() {
             <Link href="/home">{t("nav.feed")}</Link>
             <a href="/about.html">{lang==="ar"?"عن المنصة وآداب المشاركة":"About and guidelines"}</a>
           </div></aside>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {stats.map((s) => {
             const Icon = s.icon;
             return (
