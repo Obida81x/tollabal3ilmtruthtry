@@ -144,8 +144,8 @@ function matches(term, ...fields) {
   const text = fold(fields.join(" "));
   return fold(term).trim().split(/\s+/).every(word => text.includes(word));
 }
-function turath(term="",cat="",pdf=false,offset=0) {
-  return "/turath?q="+encodeURIComponent(term.trim())+"&cat="+encodeURIComponent(cat)+"&pdf="+(pdf?"1":"0")+"&offset="+offset;
+function turath(term="",cat="",pdf=false,offset=0,hidden=false) {
+  return (hidden?"/turath/manage/hidden":"/turath")+"?q="+encodeURIComponent(term.trim())+"&cat="+encodeURIComponent(cat)+"&pdf="+(pdf?"1":"0")+"&offset="+offset;
 }
 function canReply(member, author) {
   return ["male", "female"].includes(member?.gender) && member.gender === author?.gender;

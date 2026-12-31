@@ -2,10 +2,49 @@ import React, { useEffect, useState } from "react";
 import { Alert, ScrollView, Platform, Share } from "react-native";
 import * as Secure from "expo-secure-store";
 import { Card, T, B, Input, Row, Load, useApp } from "./UI";
-import { turath, matches } from "./core";
+import { api as base, turath, matches } from "./core";
 
 export function Library() {
-  const { english: e, go } = useApp();
+  const { english: e, go, user, api, refresh } = useApp();
+  const main = user?.isAdmin && user?.isMainAdmin;
+  const [privateView, showHidden] = useState(false);
+  const hidden = main && privateView;
+  function switchList(v) {
+    set("");
+    search("");
+    move(0);
+    choose("");
+    toggle(false);
+    showHidden(v);
+  }
+  async function change(b, count) {
+    const ok = await new Promise((resolve) =>
+      Alert.alert(
+        hidden
+          ? e
+            ? "Restore book"
+            : "إعادة إظهار"
+          : e
+            ? "Hide across the platform"
+            : "إخفاء من المنصة",
+        b.title,
+        [
+          {
+            text: e ? "Cancel" : "إلغاء",
+            style: "cancel",
+            onPress: () => resolve(false),
+          },
+          { text: e ? "Confirm" : "تأكيد", onPress: () => resolve(true) },
+        ],
+        { cancelable: false },
+      ),
+    );
+    if (!ok) return;
+    await api("/turath/manage/" + b.id, { hidden: !hidden }, "PUT");
+    if (count === 1 && offset > 0) move(offset - 20);
+    refresh();
+  }
+
   const [q, set] = useState(""),
     [term, search] = useState(""),
     [cat, choose] = useState(""),
@@ -18,6 +57,16 @@ export function Library() {
   return (
     <>
       <T title>{e ? "Turath Library" : "مكتبة تراث"}</T>
+      {main && (
+        <Row>
+          <B solid={!hidden} icon="eye" on={() => switchList(false)}>
+            {e ? "Visible books" : "الكتب الظاهرة"}
+          </B>
+          <B solid={hidden} icon="eye-off" on={() => switchList(true)}>
+            {e ? "Hidden books" : "الكتب المخفية"}
+          </B>
+        </Row>
+      )}
       <Input
         maxLength={120}
         value={q}
@@ -37,7 +86,7 @@ export function Library() {
       >
         {e ? "PDF available" : "متاح بصيغة PDF"}
       </B>
-      <Load path={turath(term, cat, pdf, offset)}>
+      <Load path={turath(term, cat, pdf, offset, hidden)}>
         {(d) => (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -74,13 +123,29 @@ export function Library() {
                 <T>
                   {b.author} · {b.pages} {e ? "pages" : "صفحة"}
                 </T>
-                <B
-                  icon="book-open"
-                  solid
-                  on={() => go("تفاصيل الكتاب", { id: b.id })}
-                >
-                  {e ? "Read" : "التفاصيل"}
-                </B>
+                {!hidden && (
+                  <B
+                    icon="book-open"
+                    solid
+                    on={() => go("تفاصيل الكتاب", { id: b.id })}
+                  >
+                    {e ? "Read" : "التفاصيل"}
+                  </B>
+                )}
+                {main && (
+                  <B
+                    icon={hidden ? "eye" : "eye-off"}
+                    on={() => change(b, d.items.length)}
+                  >
+                    {hidden
+                      ? e
+                        ? "Restore"
+                        : "إعادة إظهار"
+                      : e
+                        ? "Hide book"
+                        : "إخفاء الكتاب"}
+                  </B>
+                )}
               </Card>
             ))}
             {d.count > 20 && (
@@ -106,9 +171,8 @@ export function Library() {
   );
 }
 async function download(b, i, e) {
-  const url = b.parts[i];
-  if (!url.startsWith("https://files.turath.io/pdf/"))
-    throw Error("Invalid PDF");
+  const url = base + "/turath/" + b.id + "/pdf/" + (i + 1);
+  if (!Number.isSafeInteger(b.id) || !b.parts[i]) throw Error("Invalid PDF");
   const { File, Directory, Paths } = require("expo-file-system");
   const target = new File(
     Paths.cache,

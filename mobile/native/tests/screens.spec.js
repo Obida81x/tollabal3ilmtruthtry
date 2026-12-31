@@ -483,3 +483,13 @@ test("التنقل في صفحات تراث داخل القارئ",()=>renderRou
  await press("التالي");
  expect(output()).toContain("second page");
 }));
+test("قائمة الكتب المخفية للمشرف الرئيسي فقط",async()=>{
+ const data={"/turath/manage/hidden?q=&cat=&pdf=0&offset=0":{count:1,items:[{title:"نسخة مخفية",id:2}]}};
+ await renderRoute({name:"المكتبة"},data,async({output})=>expect(output()).not.toContain("الكتب المخفية"),{...user,isAdmin:true,isMainAdmin:false});
+ await renderRoute({name:"المكتبة"},data,async({press,output})=>{
+ await press("الكتب المخفية");
+ expect(output()).toContain("نسخة مخفية");
+ expect(output()).toContain("إعادة إظهار");
+ expect(output()).not.toContain("التفاصيل");
+ },{...user,isAdmin:true,isMainAdmin:true});
+});
