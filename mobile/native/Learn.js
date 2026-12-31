@@ -15,7 +15,7 @@ import {
   date,
   confirm,
 } from "./UI";
-import { site, attempt, catalog } from "./core";
+import { site, attempt, catalog, matches, turath } from "./core";
 // بداية الدراسة. الخادم وحده يصحح الاختبار ويقرر صلاحية النشر.
 function Quiz({ test }) {
   const { api } = useApp(),
@@ -103,10 +103,18 @@ function Catalog({ books }) {
   return (
     <>
       <Input
+        maxLength={120}
         value={q}
         set={set}
         hint={books ? "ابحث عن كتاب أو مؤلف" : "ابحث عن مجلس أو شيخ"}
       />
+      {books && <Card>
+        <T title>{t("مكتبة تراث")}</T>
+        <T small>{t("افتح تراث للقراءة وتحميل النسخة المصوّرة إن توفّرت.")}</T>
+        <B icon="external-link" solid on={() => open(turath(q))}>
+          {q.trim() ? "ابحث في تراث" : "تصفّح تراث"}
+        </B>
+      </Card>}
       {user.isAdmin && (
         <B on={() => go(books ? "إدارة كتاب" : "إدارة مجلس")}>
           {books ? "إضافة كتاب" : "إنشاء مجلس"}
@@ -392,9 +400,13 @@ export default function Learn() {
               </B>
             ))}
           </Row>
+          <Input hint="ابحث عن اختبار أو مادة" value={query} set={search} maxLength={120}/>
           <Load path={"/tests" + (subject ? "?subject=" + subject : "")}>
-            {(rows) =>
-              rows.map((x) => (
+            {(rows) => {
+              const list = rows.filter(x => matches(query, x.title, x.description, x.subject, x.level,
+                {aqeedah:"العقيدة",fiqh:"الفقه",hadith:"الحديث"}[x.subject],
+                {beginner:"مبتدئ",intermediate:"متوسط",advanced:"متقدم"}[x.level]));
+              return !list.length && query.trim() ? <B on={() => search("")}>لا نتائج • مسح البحث</B> : list.map((x) => (
                 <Card key={x.id}>
                   <T title>{x.title}</T>
                   <T small>
@@ -420,8 +432,8 @@ export default function Learn() {
                     {t(" أسئلة")}
                   </B>
                 </Card>
-              ))
-            }
+              ));
+            }}
           </Load>
         </>
       );
@@ -488,16 +500,11 @@ export default function Learn() {
           )}
           <Input value={query} set={search} hint="البحث في الأسئلة والإجابات" />
           <Load path={name === "الفتاوى" ? "/fatawa/public" : "/fatawa"}>
-            {(rows) =>
-              rows
-                .filter((x) =>
-                  [x.category, x.questionText, x.answerText]
-                    .join(" ")
-                    .toLowerCase()
-                    .includes(query.trim().toLowerCase()),
-                )
-                .map((x) => <Fatwa key={x.id + ":" + x.answeredAt} item={x} />)
-            }
+            {(rows) => {
+              const list = rows.filter(x => matches(query, x.category, x.questionText, x.answerText));
+              return !list.length && query.trim() ? <B on={() => search("")}>لا نتائج • مسح البحث</B> :
+                list.map(x => <Fatwa key={x.id + ":" + x.answeredAt} item={x} />);
+            }}
           </Load>
         </>
       );

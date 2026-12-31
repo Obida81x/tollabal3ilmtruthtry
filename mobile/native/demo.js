@@ -113,6 +113,9 @@ function unavailable() {
 function simulate(path, data, method) {
   const [p, q] = path.split("?"),
     id = Number(p.split("/")[2]);
+  const term = new URLSearchParams(q || "").get("q") || "";
+  const filterPost = row => require("./core").matches(term, row.content,
+    p === "/posts" ? row.author.displayName + " " + row.author.username : "");
   const post = posts.find((x) => x.id === id);
   if (p === "/auth/login") return { ...me, token: "local-preview" };
   if (["/visit", "/auth/logout", "/auth/logout-all"].includes(p)) return {};
@@ -130,7 +133,7 @@ function simulate(path, data, method) {
   }
   if (p === "/posts" || p === "/stories") {
     const story = p === "/stories";
-    if (!data) return story ? stories : posts;
+    if (!data) return story ? stories : posts.filter(filterPost).filter(x => !new URLSearchParams(q || "").has("saved") || hub.saved.includes(x.id));
     const row = {
       id: serial++,
       createdAt: now(),
@@ -173,7 +176,7 @@ function simulate(path, data, method) {
   }
   if (p.startsWith("/posts/") && post && method === "GET") return post;
   if (p === "/profile/posts")
-    return { posts: posts.filter((x) => x.userId === 1) };
+    return { posts: posts.filter((x) => x.userId === 1 && filterPost(x)) };
   if (p === "/direct") return [peer];
   if (p === "/chat/groups" && method === "GET")
     return q === "gender=female" ? [] : [group];

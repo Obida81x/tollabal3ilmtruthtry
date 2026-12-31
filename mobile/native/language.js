@@ -1,5 +1,17 @@
 // عبارات واجهة التطبيق فقط. لا تمرر المحتوى الذي يكتبه المستخدم إلى القاموس.
 export const en = {
+  "ابحث في الرسائل المحمّلة": "Search loaded messages",
+  "ابحث في المحفوظات": "Search saved posts",
+  "ابحث في التعليقات": "Search comments",
+  "مكتبة تراث": "Turath Library",
+  "ابحث عن اختبار أو مادة": "Search tests or subjects",
+  "افتح تراث للقراءة وتحميل النسخة المصوّرة إن توفّرت.": "Read on Turath and download scanned copies where available.",
+  "ابحث في تراث": "Search Turath",
+  "تصفّح تراث": "Browse Turath",
+  "ابحث في منشوراتي": "Search my posts",
+  "ابحث في المنشورات أو باسم الكاتب": "Search posts or authors",
+  "مسح البحث": "Clear search",
+  "التعليق متاح بين أعضاء من الجنس نفسه فقط.": "Only members of the same gender as the author can comment.",
   "دخول تجريبي بدون حساب": "Explore without an account",
   "معاينة محلية ببيانات تجريبية": "Local preview with sample data",
   "هذه العملية تحتاج إلى خادم الاختبار": "This action requires a test server",

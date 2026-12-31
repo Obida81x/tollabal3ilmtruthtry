@@ -138,16 +138,25 @@ function inbox(groups, peers, q, blocked = []) {
     )
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
 }
+// نطبّع نص البحث فقط، وتبقى عناوين الكتب والمنشورات كما كتبها أصحابها.
+function matches(term, ...fields) {
+  const fold = text => text.toLowerCase().replace(/[ـً-ٰٟ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي");
+  const text = fold(fields.join(" "));
+  return fold(term).trim().split(/\s+/).every(word => text.includes(word));
+}
+function turath(term) {
+  const q = term.trim();
+  return "https://turath.io/" + (q ? "search?q=" + encodeURIComponent(q) : "");
+}
+function canReply(member, author) {
+  return ["male", "female"].includes(member?.gender) && member.gender === author?.gender;
+}
 function catalog(rows, books, term, filter) {
   return rows.filter(
     (x) =>
       (!filter || (books ? x.category : x.kind) === filter) &&
-      [x.title, x.author, x.scholar, x.category, x.description]
-        .join(" ")
-        .toLowerCase()
-        .includes(term.trim().toLowerCase()),
+      matches(term, x.title, x.author, x.scholar, x.category, x.description),
   );
 }
-Object.assign(module.exports, { sharedRoute, storyList, inbox, catalog });
-
+Object.assign(module.exports, { sharedRoute, storyList, inbox, catalog, matches, turath, canReply });
 module.exports.demo = demo;

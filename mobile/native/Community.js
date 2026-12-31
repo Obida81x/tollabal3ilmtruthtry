@@ -24,7 +24,7 @@ import {
   date,
   confirm,
 } from "./UI";
-import { site, sharedRoute, storyList, inbox } from "./core";
+import { site, sharedRoute, storyList, inbox, canReply, matches } from "./core";
 // بداية المجتمع. الروابط المشتركة تفتح المنشور نفسه على الويب أو من داخل المحادثة.
 function Content({ text }) {
   const { go } = useApp();
@@ -371,6 +371,7 @@ function Thread({ group }) {
       hub,
     } = useApp(),
     [before, set] = useState(""),
+    [needle, find] = useState(""),
     pane = React.useRef(null),
     follow = React.useRef(true);
   const path = group ? "/chat/groups/" + id + "/messages" : "/direct/" + id;
@@ -379,6 +380,7 @@ function Thread({ group }) {
     : !hub?.blocked?.some((x) => x.id === id);
   return (
     <>
+      <Input hint="ابحث في الرسائل المحمّلة" value={needle} set={find} maxLength={120}/>
       {group?.description && <T small>{group.description}</T>}
       <Load
         path={path + (before ? "?before=" + before : "")}
@@ -387,6 +389,7 @@ function Thread({ group }) {
       >
         {(data) => {
           const rows = group ? data : data.messages;
+          const shown = rows.filter(m => !hub?.blocked?.some(b=>b.id===m.userId) && matches(needle,m.content,m.author?.displayName));
           return (
             <>
               {data.peer && <Person user={data.peer} />}
@@ -420,9 +423,8 @@ function Thread({ group }) {
                   </B>
                 )}
                 {!rows.length && <T small>{t("لا رسائل بعد")}</T>}
-                {rows
-                  .filter((m) => !hub?.blocked?.some((b) => b.id === m.userId))
-                  .map((m) => (
+                {!!needle && !shown.length && <B on={()=>find("")}>لا نتائج • مسح البحث</B>}
+                {shown.map((m) => (
                     <Card
                       key={m.id}
                       style={{
@@ -537,6 +539,47 @@ function Search() {
     </>
   );
 }
+function SavedPosts() {
+  const {hub} = useApp();
+      return (
+        <>
+          {!hub?.saved.length && <T>{t("لا توجد محفوظات")}</T>}
+          {hub?.saved.map((k) => (
+            <Load key={k} path={"/posts/" + k}>
+              {(p) => <Post p={p} />}
+            </Load>
+          ))}
+        </>
+      );
+}
+function PostSearch({ mine = false, saved = false, before, blocked }) {
+  const {go} = useApp();
+  const [value, set] = useState("");
+  const [term, update] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => update(value.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [value]);
+  const query = value.trim() ? term : "";
+  const params = [saved ? "saved=1" : "", before && mine && !query ? "before=" + before : "", query ? "q=" + encodeURIComponent(query) : ""].filter(Boolean);
+  const path = (mine ? "/profile/posts" : "/posts") + (params.length ? "?" + params.join("&") : "");
+  const [more, showMore] = useState([]);
+  useEffect(() => showMore([]), [path]);
+  const page = (d, last) => {
+    const rows = mine ? d.posts : d.filter(p => !blocked(p.userId));
+    return <>
+      {rows.length === 0 && !!query && <B on={() => set("")}>لا نتائج • مسح البحث</B>}
+      {rows.map(p => <Post key={p.id} p={p}/>)}
+      {mine && last && !!d.next && <B on={() => query ? showMore([...more,d.next]) : go("منشوراتي",{before:d.next})}>الأقدم</B>}
+    </>;
+  };
+  return <>
+    <Input value={value} set={set} maxLength={120} hint={saved ? "ابحث في المحفوظات" : mine ? "ابحث في منشوراتي" : "ابحث في المنشورات أو باسم الكاتب"}/>
+    {!!value && <B icon="x" on={() => set("")}>مسح البحث</B>}
+    {saved && !query ? <SavedPosts/> : <Load path={path}>{d => page(d, !more.length)}</Load>}
+    {!!query && more.map((cursor,i) => <Load key={path+":"+cursor} path={path+"&before="+cursor}>{d => page(d,i===more.length-1)}</Load>)}
+  </>;
+}
 export default function Community() {
   const {
     route: { name, id, initial, kind, owner, before },
@@ -550,6 +593,7 @@ export default function Community() {
     english,
     c,
   } = useApp();
+  const [commentTerm, findComment] = useState("");
   const [story, choose] = useState(!!initial),
     [reason, set] = useState("");
   const link = site + (kind === "story" ? "/home?story=" : "/benefit/") + id;
@@ -605,13 +649,7 @@ export default function Community() {
             </View>
           </ScrollView>
           <Compose path="/posts" hint="شارك فائدة مع زملائك" />
-          <Load path="/posts">
-            {(rows) =>
-              rows
-                .filter((p) => !blocked(p.userId))
-                .map((p) => <Post key={p.id} p={p} />)
-            }
-          </Load>
+          <PostSearch blocked={blocked}/>
         </>
       );
     case "القصص":
@@ -646,16 +684,18 @@ export default function Community() {
     case "التعليقات":
       return (
         <>
-          <Load path={"/posts/" + id}>{(p) => <Post p={p} details />}</Load>
-          <Compose
-            plain
-            path={"/posts/" + id + "/comments"}
-            hint="أضف تعليقًا"
-            send="تعليق"
-          />
+          <Load path={"/posts/" + id}>{(p) => <>
+            <Post p={p} details />
+            {canReply(user, p.author) ? (
+              <Compose plain path={"/posts/" + id + "/comments"} hint="أضف تعليقًا" send="تعليق"/>
+            ) : <T small>{t("التعليق متاح بين أعضاء من الجنس نفسه فقط.")}</T>}
+          </>}</Load>
           <Load path={"/posts/" + id + "/comments"}>
-            {(rows) =>
-              rows.map((m) => (
+            {(rows) => <>
+              {!!rows.length && <Input hint="ابحث في التعليقات" value={commentTerm} set={findComment} maxLength={120}/>}
+              {!!commentTerm && !rows.some(m=>matches(commentTerm,m.content,m.author?.displayName)) &&
+                <B on={()=>findComment("")}>لا نتائج • مسح البحث</B>}
+              {rows.filter(m=>matches(commentTerm,m.content,m.author?.displayName)).map((m) => (
                 <Card key={m.id}>
                   <Person user={m.author} note={date(m.createdAt)} />
                   <Content text={m.content} />
@@ -668,8 +708,8 @@ export default function Community() {
                     </B>
                   )}
                 </Card>
-              ))
-            }
+              ))}
+            </>}
           </Load>
         </>
       );
@@ -751,33 +791,9 @@ export default function Community() {
         </Load>
       );
     case "منشوراتي":
-      return (
-        <Load path={"/profile/posts" + (before ? "?before=" + before : "")}>
-          {(d) => (
-            <>
-              {d.posts.map((p) => (
-                <Post key={p.id} p={p} />
-              ))}
-              {d.next && (
-                <B on={() => go("منشوراتي", { before: d.next })}>
-                  {t("الأقدم")}
-                </B>
-              )}
-            </>
-          )}
-        </Load>
-      );
+      return <PostSearch mine before={before} blocked={blocked}/>;
     case "المحفوظات":
-      return (
-        <>
-          {!hub?.saved.length && <T>{t("لا توجد محفوظات")}</T>}
-          {hub?.saved.map((k) => (
-            <Load key={k} path={"/posts/" + k}>
-              {(p) => <Post p={p} />}
-            </Load>
-          ))}
-        </>
-      );
+      return <PostSearch saved blocked={blocked}/>;
     case "بلاغ":
       return (
         <Card>
