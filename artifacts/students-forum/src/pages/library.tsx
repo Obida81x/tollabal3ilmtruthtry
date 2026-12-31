@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { FiBookOpen, FiDownload } from "react-icons/fi";
+import { FiBookOpen, FiDownload, FiEye, FiEyeOff } from "react-icons/fi";
 import { SectionSearch, useTerm } from "@/components/SectionSearch";
 import { useRequireAuth } from "@/lib/auth";
 import { AppLayout } from "@/components/AppLayout";
@@ -22,7 +22,10 @@ export function useTurath<T>(path: string, enabled: boolean) {
     queryKey: ["turath", path],
     enabled,
     queryFn: ({ signal }) => customFetch<T>("/api/turath" + path, { signal }),
-    staleTime: 120000,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 }
@@ -59,12 +62,31 @@ export default function LibraryPage() {
   return (
     <AppLayout>
       {user && (
-        <Catalog key={user.id} storage={"turath-search-" + user.id} ar={ar} />
+        <Catalog
+          main={!!(user.isAdmin && user.isMainAdmin)}
+          key={user.id}
+          storage={"turath-search-" + user.id}
+          ar={ar}
+        />
       )}
     </AppLayout>
   );
 }
-function Catalog({ storage, ar }: { storage: string; ar: boolean }) {
+function Catalog({
+  storage,
+  ar,
+  main,
+}: {
+  storage: string;
+  ar: boolean;
+  main: boolean;
+}) {
+  const [privateView, toggleHidden] = useState(false),
+    [busy, lock] = useState(false),
+    [message, notify] = useState("");
+  const hidden = main && privateView;
+  const client = useQueryClient();
+
   const [saved] = useState(() => {
     try {
       return new URLSearchParams(sessionStorage.getItem(storage) || "");
@@ -84,10 +106,52 @@ function Catalog({ storage, ar }: { storage: string; ar: boolean }) {
   }).toString();
   useEffect(() => {
     try {
-      sessionStorage.setItem(storage, params);
+      if (!hidden) sessionStorage.setItem(storage, params);
     } catch {}
-  }, [storage, params]);
-  const { data, isError, refetch } = useTurath<Results>("?" + params, true);
+  }, [storage, params, hidden]);
+  const { data, isError, refetch } = useTurath<Results>(
+    (hidden ? "/manage/hidden" : "") + "?" + params,
+    true,
+  );
+  async function change(b: Entry) {
+    const label = hidden
+      ? ar
+        ? "إعادة إظهار"
+        : "Restore"
+      : ar
+        ? "إخفاء من المنصة"
+        : "Hide across the platform";
+    if (busy || !window.confirm(label + " «" + b.title + "»؟")) return;
+    lock(true);
+    notify("");
+    try {
+      await customFetch("/api/turath/manage/" + b.id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hidden: !hidden }),
+      });
+      if (data?.items.length === 1 && offset > 0) move(offset - 20);
+      await client.invalidateQueries({ queryKey: ["turath"] });
+      notify(
+        hidden
+          ? ar
+            ? "تمت إعادة الكتاب للمكتبة"
+            : "Book restored"
+          : ar
+            ? "تم إخفاء الكتاب"
+            : "Book hidden",
+      );
+    } catch {
+      notify(
+        ar
+          ? "تعذّر حفظ التغيير. حاول مجددًا."
+          : "Could not save changes. Please retry.",
+      );
+    } finally {
+      lock(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <h1 className="flex items-center gap-3 font-bold text-3xl text-primary">
@@ -95,6 +159,43 @@ function Catalog({ storage, ar }: { storage: string; ar: boolean }) {
         {ar ? "مكتبة تراث" : "Turath Library"}
       </h1>
       <div className="bg-card border rounded-2xl p-4">
+        {main && (
+          <div className="mb-4 flex flex-wrap gap-2 items-center">
+            <Button
+              variant={hidden ? "secondary" : "default"}
+              disabled={busy}
+              onClick={() => {
+                toggleHidden(false);
+                category("");
+                move(0);
+                toggle(false);
+                search.set("");
+                notify("");
+              }}
+            >
+              <FiEye />
+              {ar ? "الكتب الظاهرة" : "Visible books"}
+            </Button>
+            <Button
+              variant={hidden ? "default" : "secondary"}
+              disabled={busy}
+              onClick={() => {
+                toggleHidden(true);
+                category("");
+                move(0);
+                toggle(false);
+                search.set("");
+                notify("");
+              }}
+            >
+              <FiEyeOff />
+              {ar ? "الكتب المخفية" : "Hidden books"}
+            </Button>
+            <span role="status" className="text-sm">
+              {message}
+            </span>
+          </div>
+        )}
         <SectionSearch
           kind="books"
           search={{
@@ -146,27 +247,61 @@ function Catalog({ storage, ar }: { storage: string; ar: boolean }) {
                 : "No results. Try another search or category."}
           </p>
           <div className="grid md:grid-cols-2 gap-3">
-            {data.items.map((b) => (
-              <Link
-                key={b.id}
-                href={"/library/turath/" + b.id}
-                className="bg-card border rounded-2xl p-5 hover:border-primary transition-colors space-y-2"
-                dir="rtl"
-              >
-                <div className="flex justify-between gap-2 text-primary text-sm">
-                  <span>{b.category}</span>
-                  {b.pdf && (
-                    <span className="flex items-center gap-1">
-                      <FiDownload /> PDF
-                    </span>
+            {data.items.map((b) => {
+              const card = (
+                <>
+                  <div className="flex justify-between gap-2 text-primary text-sm">
+                    <span>{b.category}</span>
+                    {b.pdf && (
+                      <span className="flex items-center gap-1">
+                        <FiDownload /> PDF
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-bold text-xl">{b.title}</h2>
+                  <p className="text-muted-foreground">
+                    {b.author} · {b.pages} {ar ? "صفحة" : "pages"}
+                  </p>
+                </>
+              );
+              return (
+                <div
+                  key={b.id}
+                  className="flex flex-col bg-card border rounded-2xl p-5 hover:border-primary transition-colors gap-3"
+                >
+                  {hidden ? (
+                    <div dir="rtl" className="space-y-2">
+                      {card}
+                    </div>
+                  ) : (
+                    <Link
+                      href={"/library/turath/" + b.id}
+                      dir="rtl"
+                      className="space-y-2 flex-1"
+                    >
+                      {card}
+                    </Link>
+                  )}
+                  {main && (
+                    <Button
+                      variant="secondary"
+                      className="mt-auto"
+                      disabled={busy}
+                      onClick={() => change(b)}
+                    >
+                      {hidden ? <FiEye /> : <FiEyeOff />}
+                      {hidden
+                        ? ar
+                          ? "إعادة إظهار"
+                          : "Restore"
+                        : ar
+                          ? "إخفاء الكتاب"
+                          : "Hide book"}
+                    </Button>
                   )}
                 </div>
-                <h2 className="font-bold text-xl">{b.title}</h2>
-                <p className="text-muted-foreground">
-                  {b.author} · {b.pages} {ar ? "صفحة" : "pages"}
-                </p>
-              </Link>
-            ))}
+              );
+            })}
           </div>
           {data.count > 20 && (
             <div className="flex justify-center gap-4 items-center">

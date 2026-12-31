@@ -1,4 +1,7 @@
-import { Router, type Response } from "express";
+import { db } from "@workspace/db";
+import { sql } from "drizzle-orm";
+import { requireUser } from "../lib/auth";
+import { Router, type RequestHandler, type Response } from "express";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -187,48 +190,115 @@ function fail(res: Response) {
       .set("Retry-After", "30")
       .json({ error: "تعذر تحميل المحتوى من تراث" });
 }
-router.get("/turath", async (req, res) => {
+// لكل طبعة مفتاح مستقل. غياب المفتاح يعني أن الكتاب ظاهر للجميع.
+const prefix = "turath:hidden:";
+const mainOnly: RequestHandler = async (req, res, next) => {
   try {
-    const { books, categories } = await catalog(),
-      q = fold(str(req.query.q)),
-      words = q.split(/\s+/).filter(Boolean),
-      cat = str(req.query.cat),
-      offset = Math.max(0, parseInt(str(req.query.offset), 10) || 0);
-    const list = books.filter(
-      (b) =>
-        (!cat || cat === b.category) &&
-        (req.query.pdf !== "1" || b.pdf) &&
-        words.every((w) => b.key.includes(w)),
+    const role = await db.execute(
+      sql`SELECT id FROM users WHERE id=${req.userId} AND is_active AND is_admin AND is_main_admin`,
     );
-    if (q)
-      list.sort(
-        (a, b) => Number(b.key.startsWith(q)) - Number(a.key.startsWith(q)),
+    if (!role.rows.length) {
+      res.sendStatus(403);
+      return;
+    }
+    next();
+  } catch {
+    fail(res);
+  }
+};
+async function accessible(id: number) {
+  const b = (await catalog()).map.get(id);
+  if (!b) return;
+  const hidden = await db.execute(
+    sql`SELECT 1 FROM settings WHERE key=${prefix + b.id}`,
+  );
+  return hidden.rows.length ? undefined : b;
+}
+router.put("/turath/manage/:id", requireUser, mainOnly, async (req, res) => {
+  try {
+    const id = Number(req.params.id),
+      hidden = req.body?.hidden;
+    if (!Number.isSafeInteger(id) || id <= 0 || typeof hidden !== "boolean") {
+      res.sendStatus(400);
+      return;
+    }
+    if (!(await catalog()).map.has(id)) {
+      res.sendStatus(404);
+      return;
+    }
+    const key = prefix + id;
+    if (hidden)
+      await db.execute(
+        sql`INSERT INTO settings(key,value) VALUES(${key},'1') ON CONFLICT(key) DO NOTHING`,
       );
-    res.json({
-      categories,
-      total: books.length,
-      count: list.length,
-      items: list.slice(offset, offset + 20).map(plain),
-    });
+    else await db.execute(sql`DELETE FROM settings WHERE key=${key}`);
+    res.json({ id, hidden });
   } catch {
     fail(res);
   }
 });
+// يُطبّق الحجب قبل عد النتائج وتقسيم الصفحات، حتى لو تعذّر تحميل الإعدادات نفشل بأمان.
+function listBooks(hiddenOnly: boolean): RequestHandler {
+  return async (req, res) => {
+    try {
+      const snapshot = await catalog();
+      const rows = await db.execute(
+        sql`SELECT key FROM settings WHERE key LIKE 'turath:hidden:%'`,
+      );
+      const ids = new Set(
+        rows.rows.map((row) => Number(String(row.key).slice(prefix.length))),
+      );
+      const books = snapshot.books.filter((b) => ids.has(b.id) === hiddenOnly);
+      const used = new Set(books.map((b) => b.category));
+      const categories = snapshot.categories.filter((c) => used.has(c)),
+        q = fold(str(req.query.q)),
+        words = q.split(/\s+/).filter(Boolean),
+        cat = str(req.query.cat),
+        offset = Math.max(0, parseInt(str(req.query.offset), 10) || 0);
+      const list = books.filter(
+        (b) =>
+          (!cat || cat === b.category) &&
+          (req.query.pdf !== "1" || b.pdf) &&
+          words.every((w) => b.key.includes(w)),
+      );
+      if (q)
+        list.sort(
+          (a, b) => Number(b.key.startsWith(q)) - Number(a.key.startsWith(q)),
+        );
+      res.json({
+        categories,
+        total: books.length,
+        count: list.length,
+        items: list.slice(offset, offset + 20).map(plain),
+      });
+    } catch {
+      fail(res);
+    }
+  };
+}
+router.get("/turath", listBooks(false));
+router.get("/turath/manage/hidden", requireUser, mainOnly, listBooks(true));
 router.get("/turath/:id", async (req, res) => {
   try {
-    const b = (await catalog()).map.get(Number(req.params.id));
+    const b = await accessible(Number(req.params.id));
     if (!b) {
       res.sendStatus(404);
       return;
     }
-    res.json({ ...plain(b), ...(await details(b)) });
+    const { info, toc, parts } = await details(b);
+    res.json({
+      ...plain(b),
+      info,
+      toc,
+      parts: parts.map((_, i) => "/api/turath/" + b.id + "/pdf/" + (i + 1)),
+    });
   } catch {
     fail(res);
   }
 });
 router.get("/turath/:id/page/:n", async (req, res) => {
   try {
-    const b = (await catalog()).map.get(Number(req.params.id)),
+    const b = await accessible(Number(req.params.id)),
       n = Number(req.params.n);
     if (!b || !Number.isInteger(n) || n < 1 || n > b.pages) {
       res.sendStatus(404);
@@ -263,7 +333,7 @@ router.get("/turath/:id/pdf/:part", async (req, res) => {
   }
   downloads++;
   try {
-    const b = (await catalog()).map.get(Number(req.params.id)),
+    const b = await accessible(Number(req.params.id)),
       part = Number(req.params.part);
     if (!b || !Number.isInteger(part) || part < 1) {
       res.sendStatus(404);

@@ -1344,7 +1344,7 @@ function AdminSettings() {
 
 export default function AdminPage() {
   const me = useRequireAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   // لا توجد ترقية محلية. الخادم يتحقق من الدور لكل عملية إدارية.
 
   if (!me) return null;
@@ -1362,6 +1362,7 @@ export default function AdminPage() {
         {!isAdminAlready ? (
           <p role="alert">{t("admin.gate.title")}</p>
         ) : (
+          <><div className="mb-3">{me.isMainAdmin&&<Button asChild variant="secondary"><a href="/library">{lang==="ar"?"إدارة ظهور كتب تراث":"Manage Turath visibility"}</a></Button>}</div>
           <Tabs defaultValue="members">
             <TabsList className="mb-6 flex-wrap h-auto gap-1">
               <TabsTrigger value="members" data-testid="tab-admin-members">
@@ -1423,7 +1424,7 @@ export default function AdminPage() {
                 <AdminSettings />
               </TabsContent>
             )}
-          </Tabs>
+          </Tabs></>
         )}
       </div>
     </AppLayout>
