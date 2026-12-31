@@ -1,19 +1,14 @@
 import { useState, useEffect, useRef } from "react";
-import { Mic, Square, Send, ImagePlus, X, LoaderCircle } from "lucide-react";
+import { FiMic as Mic, FiSquare as Square, FiSend as Send, FiShare2, FiImage as ImagePlus, FiX as X } from "react-icons/fi";
+import { LoaderCircle } from "lucide-react";
+import { useTranslation } from "@/lib/i18n";
 import { customFetch } from "@workspace/api-client-react";
 import { uploadMedia } from "@/lib/upload";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import {
-  Copy,
-  Users,
-  Mail,
-  BookOpen,
-  ArrowRight,
-  PlusCircle,
-} from "lucide-react";
+import { FiCopy as Copy, FiUsers as Users, FiMail as Mail, FiBookOpen as BookOpen, FiArrowRight as ArrowRight, FiPlusCircle as PlusCircle } from "react-icons/fi";
 // بداية المشاركة داخل المنصة. نشارك مرجع المحتوى دون نسخ ملفات صاحبه.
 type Destination = {
   id: number;
@@ -24,6 +19,7 @@ type Destination = {
   isActive?: boolean;
 };
 export function Share({ path, onOpen }: { path: string; onOpen?: () => void }) {
+  const { lang } = useTranslation();
   const { user } = useAuth(),
     client = useQueryClient();
   const [open, setOpen] = useState(false),
@@ -96,7 +92,7 @@ export function Share({ path, onOpen }: { path: string; onOpen?: () => void }) {
     <>
       <button
         type="button"
-        aria-label="مشاركة"
+        aria-label={lang === "ar" ? "مشاركة" : "Share"}
         className="inline-flex items-center p-2 rounded-full hover:bg-primary/10"
         onClick={() => {
           change("");
@@ -104,7 +100,7 @@ export function Share({ path, onOpen }: { path: string; onOpen?: () => void }) {
           setOpen(true);
         }}
       >
-        <Send size={18} />
+        <FiShare2 size={20} />
       </button>
       <Dialog
         open={open}

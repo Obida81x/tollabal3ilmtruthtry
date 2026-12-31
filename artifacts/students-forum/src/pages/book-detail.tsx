@@ -1,82 +1,228 @@
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, ArrowRight, Download, BookOpen } from "lucide-react";
-import {
-  useGetBook,
-  getGetBookQueryKey,
-} from "@workspace/api-client-react";
+import { useEffect, useState } from "react";
+import { FiDownload, FiBookOpen } from "react-icons/fi";
 import { useRequireAuth } from "@/lib/auth";
 import { AppLayout } from "@/components/AppLayout";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { matches } from "@/components/SectionSearch";
 import { useTranslation } from "@/lib/i18n";
-
+import { type Entry, useTurath, Pending } from "./library";
+type Book = Entry & {
+  info: string;
+  toc: { page: number; title: string }[];
+  parts: string[];
+};
+type Page = { heading: string; text: string; volume: string; printed: string };
 export default function BookDetailPage() {
-  useRequireAuth();
-  const { t, lang } = useTranslation();
-  const [, params] = useRoute<{ id: string }>("/library/:id");
-  const id = params?.id ? Number(params.id) : 0;
-  const { data: b, isLoading } = useGetBook(id, {
-    query: { enabled: !!id, queryKey: getGetBookQueryKey(id) },
-  });
-
-  const BackIcon = lang === "ar" ? ArrowRight : ArrowLeft;
-
+  const user = useRequireAuth(),
+    ar = useTranslation().lang === "ar";
+  const [, params] = useRoute("/library/turath/:id");
+  const id = Number(params?.id);
+  const { data, isError, refetch } = useTurath<Book>("/" + id, !!user);
+  const storage = "turath-" + user?.id + "-" + id;
   return (
     <AppLayout>
-      <div className="px-6 lg:px-10 py-8 max-w-4xl mx-auto">
-        <Link href="/library" data-testid="link-back-library">
-            <Button variant="ghost" size="sm" className="gap-1 mb-4">
-              <BackIcon className="h-4 w-4" /> {t("library.backToLibrary")}
-            </Button>
-          </Link>
-        {isLoading && <Skeleton className="h-64 w-full" />}
-        {b && (
-          <div className="grid md:grid-cols-[260px_1fr] gap-8">
-            <div className="aspect-[3/4] rounded-md bg-gradient-to-br from-primary via-primary/80 to-secondary flex items-center justify-center relative overflow-hidden">
-              <BookOpen className="h-16 w-16 text-primary-foreground/30" />
-              <div className="absolute inset-x-4 bottom-4 text-primary-foreground" style={{ fontFamily: "var(--app-font-serif)" }}>
-                <div className="text-sm opacity-90 mb-1">{b.author}</div>
-                <div className="text-lg font-semibold">{b.title}</div>
-              </div>
-            </div>
-            <div>
-              <Badge variant="secondary" className="mb-3">{b.category}</Badge>
-              <h1
-                className="text-3xl text-foreground"
-                style={{ fontFamily: "var(--app-font-serif)" }}
-                data-testid="text-book-title"
-              >
-                {b.title}
-              </h1>
-              <div className="text-secondary text-lg mt-1">{b.author}</div>
-              <div className="text-sm text-muted-foreground mt-2">
-                {b.language}
-                {b.pages ? ` · ${b.pages} ${t("common.pages")}` : ""}
-              </div>
-              {b.description && (
-                <Card className="border-card-border mt-6">
-                  <CardContent className="p-5">
-                    <p
-                      className="text-foreground leading-relaxed"
-                      style={{ fontFamily: "var(--app-font-serif)", fontSize: "1.05rem" }}
-                      data-testid="text-book-description"
-                    >
-                      {b.description}
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-              <Button asChild size="lg" className="mt-6 gap-2" data-testid="button-download">
-                <a href={b.fileUrl} target="_blank" rel="noopener noreferrer">
-                  <Download className="h-4 w-4" /> {t("common.download")}
-                </a>
-              </Button>
-            </div>
-          </div>
+      <div className="max-w-3xl mx-auto space-y-4">
+        <Link
+          className="inline-flex items-center gap-2 text-primary font-bold"
+          href="/library"
+        >
+          <FiBookOpen />
+          {ar ? "مكتبة تراث" : "Turath Library"}
+        </Link>
+        {data ? (
+          <Reader key={storage} book={data} storage={storage} ar={ar} />
+        ) : (
+          <Pending error={isError} retry={refetch} />
         )}
       </div>
     </AppLayout>
+  );
+}
+function Reader({
+  book: b,
+  storage,
+  ar,
+}: {
+  book: Book;
+  storage: string;
+  ar: boolean;
+}) {
+  const [n, set] = useState(() => {
+    try {
+      return Math.min(
+        b.pages,
+        Math.max(1, Number(localStorage.getItem(storage)) || 1),
+      );
+    } catch {
+      return 1;
+    }
+  });
+  const [value, edit] = useState(String(n)),
+    [font, size] = useState(23),
+    [filter, search] = useState("");
+  const { data, isError, refetch } = useTurath<Page>(
+    "/" + b.id + "/page/" + n,
+    true,
+  );
+  useEffect(() => {
+    if (data)
+      try {
+        localStorage.setItem(storage, String(n));
+      } catch {}
+  }, [data, n, storage]);
+  const go = (p: number) => {
+    if (Number.isInteger(p) && p >= 1 && p <= b.pages) {
+      set(p);
+      edit(String(p));
+      window.scrollTo(0, 0);
+    } else edit(String(n));
+  };
+  const controls = (
+    <div className="flex items-center justify-between gap-2">
+      <Button disabled={n === 1} onClick={() => go(n - 1)}>
+        {ar ? "السابق" : "Previous"}
+      </Button>
+      <span dir="ltr">
+        {n} / {b.pages}
+      </span>
+      <Button disabled={n === b.pages} onClick={() => go(n + 1)}>
+        {ar ? "التالي" : "Next"}
+      </Button>
+    </div>
+  );
+  return (
+    <>
+      <header className="space-y-2">
+        <h1 dir="rtl" className="font-bold text-2xl">
+          {b.title}
+        </h1>
+        <p dir="rtl" className="text-muted-foreground">
+          {b.author} · {b.category}
+        </p>
+      </header>
+      {b.info && (
+        <details>
+          <summary className="text-primary cursor-pointer">
+            {ar ? "بطاقة الكتاب" : "Book information"}
+          </summary>
+          <p dir="rtl" className="whitespace-pre-line">
+            {b.info}
+          </p>
+        </details>
+      )}
+      {!!b.toc.length && (
+        <details>
+          <summary className="text-primary cursor-pointer">
+            {ar ? "فهرس الكتاب" : "Contents"}
+          </summary>
+          <Input
+            className="my-2"
+            placeholder={ar ? "ابحث في الفهرس" : "Search contents"}
+            value={filter}
+            onChange={(e) => search(e.target.value)}
+          />
+          <div className="max-h-64 overflow-auto" dir="rtl">
+            {b.toc.map(
+              (h, i) =>
+                matches(filter, h.title) && (
+                  <button
+                    className="w-full text-start p-2 border-b hover:bg-muted"
+                    key={i}
+                    onClick={(e) => {
+                      e.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open");
+                      go(h.page);
+                    }}
+                  >
+                    {h.page} · {h.title}
+                  </button>
+                ),
+            )}
+          </div>
+        </details>
+      )}
+      {b.parts.length ? (
+        <div className="flex flex-wrap gap-2 max-h-36 overflow-auto">
+          {b.parts.map((_, i) => (
+            <Button key={i} variant="secondary" asChild>
+              <a download href={"/api/turath/" + b.id + "/pdf/" + (i + 1)}>
+                <FiDownload />
+                {ar ? "تحميل PDF" : "Download PDF"}{" "}
+                {b.parts.length > 1 ? i + 1 : ""}
+              </a>
+            </Button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {ar
+            ? "النسخة المصوّرة غير متاحة لهذا الكتاب."
+            : "No PDF available for this book."}
+        </p>
+      )}
+      <div className="flex justify-between gap-2 flex-wrap">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go(
+              Number(
+                value.replace(/[٠-٩۰-۹]/g, (x) => String(x.charCodeAt(0) & 15)),
+              ),
+            );
+          }}
+        >
+          <Input
+            className="w-20"
+            aria-label={ar ? "الصفحة" : "Page"}
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <Button variant="secondary">{ar ? "انتقل" : "Go"}</Button>
+        </form>
+        <div className="flex gap-1" dir="ltr">
+          {[-2, 2].map((d) => (
+            <Button
+              key={d}
+              variant="secondary"
+              onClick={() => size(Math.min(37, Math.max(17, font + d)))}
+            >
+              {d < 0 ? "A−" : "A+"}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {controls}
+      {data ? (
+        <article
+          className="bg-card p-5 sm:p-8 border rounded-2xl break-words"
+          dir="rtl"
+          lang="ar"
+        >
+          <h2 className="font-bold text-primary mb-4">{data.heading}</h2>
+          <p
+            style={{
+              fontFamily: "Amiri, serif",
+              fontSize: font,
+              lineHeight: 2,
+            }}
+            className="whitespace-pre-wrap"
+          >
+            {data.text}
+          </p>
+          <footer className="text-center text-muted-foreground">
+            {data.volume && "ج " + data.volume}{" "}
+            {data.printed && "ص " + data.printed}
+          </footer>
+        </article>
+      ) : (
+        <Pending error={isError} retry={refetch} />
+      )}
+      {data && controls}
+    </>
   );
 }

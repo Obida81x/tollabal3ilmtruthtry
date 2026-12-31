@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import {
-  Smartphone,
-  Download,
-  Share,
-  ExternalLink,
-  MonitorDown,
-} from "lucide-react";
+import { MonitorDown } from "lucide-react";
+import { FiSmartphone as Smartphone, FiDownload as Download, FiShare as Share, FiExternalLink as ExternalLink } from "react-icons/fi";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -62,7 +57,7 @@ export default function DownloadPage() {
         </Link>
         <LanguageToggle />
       </header>
-      <section className="relative overflow-hidden rounded-3xl bg-[#003d39] px-6 py-10 text-center text-[#fff5e6]">
+      <section className="relative overflow-hidden rounded-3xl bg-primary px-6 py-10 text-center text-primary-foreground">
         <div className="pointer-events-none absolute inset-0 brightness-[3]">
           <GeometricPattern opacity={0.24} />
         </div>

@@ -1,19 +1,9 @@
+import {SectionSearch, useTerm, matches} from "@/components/SectionSearch";
 import {BadgePicker,Review} from "../components/Hub";
 import {AppManagement} from "./download";
 import { useEffect, useState } from "react";
-import {
-  Shield,
-  ShieldCheck,
-  ShieldOff,
-  Lock,
-  Star,
-  Loader2,
-  Plus,
-  Pencil,
-  Trash2,
-  BookOpen,
-  Video,
-} from "lucide-react";
+import { ShieldCheck, Loader2 } from "lucide-react";
+import { FiShield as Shield, FiShieldOff as ShieldOff, FiLock as Lock, FiStar as Star, FiPlus as Plus, FiEdit2 as Pencil, FiTrash2 as Trash2, FiBookOpen as BookOpen, FiVideo as Video } from "react-icons/fi";
 import {
   useAdminListUsers,
   useAdminSetAdmin,
@@ -112,13 +102,15 @@ function AdminMembers({
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getAdminListUsersQueryKey() });
 
+  const search = useTerm();
   if (isLoading) return <Skeleton className="h-64 w-full" />;
   const users = (data ?? []) as AdminUser[];
 
   return (
     <Card className="border-card-border">
       <CardContent className="p-0 divide-y divide-border">
-        {users.map((u) => {
+        <SectionSearch kind="people" search={search}/>
+          {users.filter(u=>matches(search.value,u.username,u.displayName)).map((u) => {
           const isSelf = u.id === me.id;
           const canChangeAdmin = me.isMainAdmin && !u.isMainAdmin && !isSelf;
           const canChangeActive =
@@ -230,6 +222,7 @@ function AdminMuftis() {
     queryClient.invalidateQueries({ queryKey: getAdminListUsersQueryKey() });
   };
 
+  const search = useTerm();
   if (loadingMuftis || loadingUsers) return <Skeleton className="h-64 w-full" />;
 
   const muftiIds = new Set((muftis ?? []).map((m: { userId: number }) => m.userId));
@@ -245,7 +238,8 @@ function AdminMuftis() {
       </div>
       <Card className="border-card-border">
         <CardContent className="p-0 divide-y divide-border">
-          {users.map((u) => {
+          <SectionSearch kind="people" search={search}/>
+          {users.filter(u=>matches(search.value,u.username,u.displayName)).map((u) => {
             const isMufti = muftiIds.has(u.id);
             return (
               <div key={u.id} className="flex items-center gap-4 p-4" data-testid={`mufti-row-${u.id}`}>
@@ -255,7 +249,7 @@ function AdminMuftis() {
                     <span className="font-medium">{u.displayName}</span>
                     <span className="text-xs text-muted-foreground">@{u.username}</span>
                     {isMufti && (
-                      <Badge className="gap-1 bg-amber-600 hover:bg-amber-700">
+                      <Badge className="gap-1 bg-gold text-gold-foreground">
                         <Star className="h-3 w-3" /> {t("admin.muftis.isMufti")}
                       </Badge>
                     )}
@@ -311,6 +305,7 @@ function AdminFatawaQueue() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getAdminListFatawaQueryKey() });
 
+  const search = useTerm();
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
   const items = (fatawa ?? []) as Array<{
@@ -332,6 +327,7 @@ function AdminFatawaQueue() {
         </h2>
         <p className="text-sm text-muted-foreground">{t("admin.fatawa.subtitle")}</p>
       </div>
+      <SectionSearch kind="fatawa" search={search}/>
       {items.length === 0 ? (
         <Card className="border-card-border">
           <CardContent className="p-8 text-center text-muted-foreground">
@@ -340,7 +336,7 @@ function AdminFatawaQueue() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {items.map((f) => (
+          {items.filter(f=>matches(search.value,f.questionText,f.answerText,f.category)).map((f) => (
             <Card key={f.id} className="border-card-border" data-testid={`fatwa-admin-row-${f.id}`}>
               <CardContent className="p-5 space-y-3">
                 <div className="flex items-start gap-3">
@@ -620,7 +616,8 @@ function AdminLessons() {
     queryClient.invalidateQueries({ queryKey: getListMeetingsQueryKey() });
   };
 
-  const lessons = (data ?? []) as Meeting[];
+  const search = useTerm();
+  const lessons = ((data ?? []) as Meeting[]).filter(x=>matches(search.value,x.title,x.description,x.scholar));
 
   const initialForm: LessonForm | null = editing
     ? {
@@ -701,6 +698,7 @@ function AdminLessons() {
           <Plus className="h-4 w-4" /> {t("admin.lessons.add")}
         </Button>
       </div>
+      <SectionSearch kind="sessions" search={search}/>
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : lessons.length === 0 ? (
@@ -973,7 +971,8 @@ function AdminBooks() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getListBooksQueryKey() });
 
-  const books = (data ?? []) as Book[];
+  const search = useTerm();
+  const books = ((data ?? []) as Book[]).filter(x=>matches(search.value,x.title,x.author,x.category,x.description));
 
   const initialForm: BookForm | null = editing
     ? {
@@ -1048,6 +1047,7 @@ function AdminBooks() {
           <Plus className="h-4 w-4" /> {t("admin.books.add")}
         </Button>
       </div>
+      <SectionSearch kind="books" search={search}/>
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : books.length === 0 ? (
@@ -1185,7 +1185,7 @@ function AdminApplications() {
     finally { setReviewing(null); }
   };
 
-  const statusColor = (s: string) => s === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200" : s === "rejected" ? "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200";
+  const statusColor = (s: string) => s === "approved" ? "bg-muted text-primary" : s === "rejected" ? "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200" : "bg-gold text-gold-foreground";
 
   if (loading) return <div className="py-8 text-center text-muted-foreground"><Loader2 className="animate-spin h-5 w-5 mx-auto" /></div>;
 
@@ -1228,7 +1228,7 @@ function AdminApplications() {
                   onChange={(e) => setMessages((m) => ({ ...m, [app.id]: e.target.value }))}
                 />
                 <div className="flex gap-2">
-                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => review(app.id, "approved")} disabled={reviewing === app.id}>
+                  <Button size="sm" className="bg-primary text-primary-foreground" onClick={() => review(app.id, "approved")} disabled={reviewing === app.id}>
                     {reviewing === app.id ? t("admin.applications.reviewing") : t("admin.applications.approve")}
                   </Button>
                   <Button size="sm" variant="outline" className="border-rose-300 text-rose-600 hover:bg-rose-50" onClick={() => review(app.id, "rejected")} disabled={reviewing === app.id}>
@@ -1344,7 +1344,7 @@ function AdminSettings() {
 
 export default function AdminPage() {
   const me = useRequireAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   // لا توجد ترقية محلية. الخادم يتحقق من الدور لكل عملية إدارية.
 
   if (!me) return null;
@@ -1362,6 +1362,7 @@ export default function AdminPage() {
         {!isAdminAlready ? (
           <p role="alert">{t("admin.gate.title")}</p>
         ) : (
+          <><div className="mb-3">{me.isMainAdmin&&<Button asChild variant="secondary"><a href="/library">{lang==="ar"?"إدارة ظهور كتب تراث":"Manage Turath visibility"}</a></Button>}</div>
           <Tabs defaultValue="members">
             <TabsList className="mb-6 flex-wrap h-auto gap-1">
               <TabsTrigger value="members" data-testid="tab-admin-members">
@@ -1375,9 +1376,6 @@ export default function AdminPage() {
               </TabsTrigger>
               <TabsTrigger value="lessons" data-testid="tab-admin-lessons">
                 {t("admin.tabs.lessons")}
-              </TabsTrigger>
-              <TabsTrigger value="books" data-testid="tab-admin-books">
-                {t("admin.tabs.books")}
               </TabsTrigger>
               {me.isMainAdmin && (
                 <TabsTrigger value="applications" data-testid="tab-admin-applications">
@@ -1411,9 +1409,6 @@ export default function AdminPage() {
             <TabsContent value="lessons">
               <AdminLessons />
             </TabsContent>
-            <TabsContent value="books">
-              <AdminBooks />
-            </TabsContent>
             {me.isMainAdmin && (
               <TabsContent value="applications">
                 <AdminApplications />
@@ -1429,7 +1424,7 @@ export default function AdminPage() {
                 <AdminSettings />
               </TabsContent>
             )}
-          </Tabs>
+          </Tabs></>
         )}
       </div>
     </AppLayout>

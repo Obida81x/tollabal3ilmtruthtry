@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Video as VideoIcon, Mic, X, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { FiImage as ImagePlus, FiVideo as VideoIcon, FiMic as Mic, FiX as X } from "react-icons/fi";
 import { Button } from "@/components/ui/button";
 import { uploadMedia, MAX_UPLOAD_BYTES, type UploadResult } from "@/lib/upload";
 import { useTranslation } from "@/lib/i18n";

@@ -1,12 +1,13 @@
+import { SectionSearch, useTerm } from "@/components/SectionSearch";
 import {useEffect} from "react";import {sharedLink} from "@/lib/auth";
 import {Attach,type FileInfo} from "@/components/SocialTools";
 import { useState } from "react";
 import {
-  useListPosts,
+  customFetch, type Post,
   useCreatePost,
   getListPostsQueryKey,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, useRequireAuth } from "@/lib/auth";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -26,7 +27,7 @@ export default function FeedPage() {
   useRequireAuth();
   const { user } = useAuth();
   useEffect(()=>{if(user&&location.pathname==="/home"&&!location.search){const dest=sharedLink();if(dest!=="/home")location.replace(dest)}},[user]);
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   useSEO({
     titleAr: "الفوائد | مجتمع طلاب العلم الشرعي",
     titleEn: "Benefits Feed | Tollabal3ilm Community",
@@ -35,8 +36,10 @@ export default function FeedPage() {
     path: "/home",
   });
   const queryClient = useQueryClient();
-  const { data: posts, isLoading,isError,refetch } = useListPosts({
-    query: { queryKey: getListPostsQueryKey() },
+  const search = useTerm();
+  const { data: posts, isLoading,isError,refetch } = useQuery({
+    queryKey: [...getListPostsQueryKey(), user?.id, search.term],
+    queryFn: ({ signal }) => customFetch<Post[]>("/api/posts" + (search.term ? "?q="+encodeURIComponent(search.term) : ""), {signal}),
   });
   const create = useCreatePost();
   const [content, setContent] = useState("");
@@ -67,6 +70,7 @@ export default function FeedPage() {
   return (
     <AppLayout>
       <div className="px-3 sm:px-6 py-4 max-w-2xl mx-auto space-y-4">
+        <SectionSearch kind="posts" search={search}/>
         <StoryTray/>
         {user && (
           <Card className="border-card-border" data-testid="card-composer">
@@ -112,7 +116,7 @@ export default function FeedPage() {
         {!isLoading && posts?.length === 0 && (
           <Card className="border-card-border">
             <CardContent className="p-8 text-center text-muted-foreground">
-              {t("feed.empty")}
+              {search.value.trim() ? (lang==="ar" ? "لا توجد نتائج مطابقة" : "No matching results") : t("feed.empty")}
             </CardContent>
           </Card>
         )}

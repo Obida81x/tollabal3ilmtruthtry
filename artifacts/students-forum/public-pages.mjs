@@ -5,7 +5,7 @@ const source = await readFile("dist/index.html", "utf8");
 const origin = "https://tollabal3ilmtruthtry-api-server.vercel.app";
 const root = '<div id="root"></div>';
 assert(source.includes(root));
-const body = (html) => `<div id="root"><main style="max-width:42rem;margin:8vh auto;padding:1rem;font:18px/1.9 sans-serif;color:#003d39"><img src="/logo.png" width="68" height="68" alt="" style="border-radius:16px">${html}<footer><a href="/privacy.html">سياسة الخصوصية</a> · <a href="/terms.html">شروط الاستخدام</a></footer></main></div>`;
+const body = (html) => `<div id="root"><main style="max-width:42rem;margin:8vh auto;padding:1rem;font:18px/1.9 sans-serif;color:inherit"><img src="/logo.png" width="68" height="68" alt="" style="border-radius:16px">${html}<footer><a href="/privacy.html">سياسة الخصوصية</a> · <a href="/terms.html">شروط الاستخدام</a></footer></main></div>`;
 const privateShell = source.replace("index, follow", "noindex, follow")
   .replace(/<link rel="canonical"[^>]*>/, "")
   .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "");

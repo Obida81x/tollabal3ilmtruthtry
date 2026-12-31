@@ -1,24 +1,13 @@
 import {HubLink} from "./Hub";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Home,
-  MessagesSquare,
-  Mail,
-  Users,Search,
-  BookOpen,
-  GraduationCap,
-  Video,
-  Newspaper,
-  LogOut,
-  UserCircle,
-  Shield,
-  Scale,
-  Menu,
-  Download,
-  X,
-  ChevronRight,
-} from "lucide-react";
+  FiHome as Home, FiMessageCircle as Mail, FiUsers as Users, FiSearch as Search,
+  FiBookOpen as BookOpen, FiVideo as Video, FiLogOut as LogOut, FiGrid as Menu,
+  FiDownload as Download, FiX as X, FiChevronRight as ChevronRight,
+  FiUser as UserCircle, FiShield as Shield, FiFileText as Newspaper, FiClipboard as GraduationCap,
+} from "react-icons/fi";
+import { Scale } from "lucide-react";
 import { useAuth, finishLogout } from "@/lib/auth";
 import { useLogout } from "@workspace/api-client-react";
 import { Logo } from "@/components/Logo";
@@ -33,8 +22,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user } = useAuth();
   const logout = useLogout();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [moreOpen]);
+  useEffect(() => setMoreOpen(false), [location]);
 
   const navItems = [
     { path: "/home", labelKey: "nav.dashboard", icon: Home, testId: "link-nav-home" },
@@ -52,6 +51,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   ];
 
   // First 4 items pinned in the bottom bar; rest go into the "More" sheet
+  const currentItem = navItems.find(item => location === item.path || location.startsWith(item.path + "/"));
+  const title = currentItem && currentItem.path !== "/home"
+    ? t(currentItem.labelKey)
+    : t(lang === "ar" ? "ar.studentsOfIlm" : "app.name.en");
   const pinnedNav = navItems.slice(0, 4);
   const moreNav = navItems.slice(4);
 
@@ -69,11 +72,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
         {/* ── Desktop sidebar ─────────────────────────────────────── */}
-        <aside className="hidden lg:flex w-72 flex-col border-r border-border bg-sidebar text-sidebar-foreground relative overflow-hidden">
+        <aside className="hidden lg:flex w-72 flex-col border-e border-border bg-sidebar text-sidebar-foreground relative overflow-hidden">
           <div className="absolute inset-0 pointer-events-none">
             <GeometricPattern opacity={0.05} />
           </div>
-          <div className="relative px-6 pt-6 pb-4 border-b border-sidebar-border flex items-center justify-between gap-2">
+          <div className="relative px-4 pt-5 pb-3 border-b border-sidebar-border flex flex-wrap items-center justify-between gap-2">
             <Link href={user ? "/home" : "/"} data-testid="link-home-logo">
               <Logo size="md" />
             </Link>
@@ -86,17 +89,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
               const active = (location.startsWith("/halaqah")&&item.path==="/messages")||(location==="/feed"&&item.path==="/home")||location === item.path || location.startsWith(item.path + "/");
               return (
                 <Link
+                  aria-current={active ? "page" : undefined}
                   key={item.path}
                   href={item.path}
                   data-testid={item.testId}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
                     active
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "bg-muted text-primary font-bold"
                       : "text-sidebar-foreground hover:bg-sidebar-accent",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="size-[22px]" />
                   <span>{t(item.labelKey)}</span>
                 </Link>
               );
@@ -147,11 +151,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div className="flex-1 flex flex-col min-w-0">
           {/* Mobile top header */}
           <header className="lg:hidden flex items-center justify-between border-b border-border px-4 py-3 bg-card">
-            <Link href={user ? "/home" : "/"}>
-              <Logo size="sm" showWordmark={false} />
+            <Link className="min-w-0 flex-1 me-2" href={user ? "/home" : "/"}>
+              <div className="flex gap-2 items-center">
+                <Logo size="sm" showWordmark={false} />
+                {user && <span className="truncate text-primary font-bold text-[clamp(16px,4.8vw,24px)]" style={{fontFamily:"Amiri, serif"}}>{title}</span>}
+              </div>
             </Link>
             <div className="flex items-center gap-2">
-              {user&&<HubLink/>}<LanguageToggle />
+              {user ? (
+                <>
+                  <HubLink />
+                  <Link href="/search" aria-label={t("nav.search")} className="grid size-10 place-items-center rounded-lg bg-muted text-primary">
+                    <Search size={21} />
+                  </Link>
+                </>
+              ) : <LanguageToggle />}
               {user ? (
                 <Link href={`/profile/${user.id}`} data-testid="link-mobile-profile">
                   <InitialsAvatar src={user.avatarUrl} name={user.displayName} size="sm" />
@@ -170,18 +184,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </header>
 
           {/* Mobile bottom tab bar */}
-          <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border flex justify-around py-2">
+          <nav className="mobile-tabs lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border flex justify-around">
             {pinnedNav.map((item) => {
               const Icon = item.icon;
               const active = (location.startsWith("/halaqah")&&item.path==="/messages")||(location==="/feed"&&item.path==="/home")||location === item.path || location.startsWith(item.path + "/");
               return (
                 <Link
+                  aria-current={active ? "page" : undefined}
                   key={item.path}
                   href={item.path}
                   data-testid={`mobile-${item.testId}`}
                   onClick={() => setMoreOpen(false)}
                   className={cn(
-                    "flex flex-col items-center gap-0.5 px-3 py-1 text-[10px]",
+                    "flex flex-col items-center gap-0.5 px-0.5 py-1 text-[11px] font-bold",
                     active ? "text-primary" : "text-muted-foreground",
                   )}
                 >
@@ -194,9 +209,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
             {/* "More" tab */}
             <button
               onClick={() => setMoreOpen((v) => !v)}
+              aria-expanded={moreOpen}
               data-testid="mobile-nav-more"
               className={cn(
-                "flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] transition-colors",
+                "flex flex-col items-center gap-0.5 px-0.5 py-1 text-[11px] font-bold transition-colors",
                 moreOpen || isMoreActive ? "text-primary" : "text-muted-foreground",
               )}
             >
@@ -214,7 +230,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 onClick={() => setMoreOpen(false)}
               />
               {/* Sheet */}
-              <div className="lg:hidden fixed bottom-[57px] left-0 right-0 z-40 bg-card border-t border-border rounded-t-2xl shadow-xl animate-in slide-in-from-bottom-4 duration-200">
+              <div className="mobile-sheet lg:hidden fixed bottom-[calc(72px+env(safe-area-inset-bottom))] max-h-[calc(100dvh-80px-env(safe-area-inset-bottom))] overflow-y-auto left-0 right-0 z-40 bg-card border-t border-border rounded-t-2xl shadow-xl animate-in slide-in-from-bottom-4 duration-200">
                 {/* Handle */}
                 <div className="flex justify-center pt-3 pb-1">
                   <div className="w-10 h-1 rounded-full bg-border" />
@@ -231,6 +247,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   </div>
                 )}
 
+                {user && <div className="px-4 py-2"><LanguageToggle /></div>}
                 {/* More nav items */}
                 <nav className="px-2 py-2 space-y-0.5">
                   {moreNav.map((item) => {
@@ -238,7 +255,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     const active = (location.startsWith("/halaqah")&&item.path==="/messages")||(location==="/feed"&&item.path==="/home")||location === item.path || location.startsWith(item.path + "/");
                     return (
                       <Link
-                        key={item.path}
+                        aria-current={active ? "page" : undefined}
+                  key={item.path}
                         href={item.path}
                         data-testid={`mobile-more-${item.testId}`}
                         onClick={() => setMoreOpen(false)}
@@ -275,7 +293,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </>
           )}
 
-          <main className="flex-1 pb-20 lg:pb-0">
+          <main className="flex-1 pb-[calc(80px+env(safe-area-inset-bottom))] lg:pb-0">
           {children}</main>
 
           <footer className="hidden lg:flex items-center justify-center gap-2 border-t border-border py-4 text-xs text-muted-foreground">

@@ -7,14 +7,7 @@ import { useTranslation } from "@/lib/i18n";
 import { InitialsAvatar } from "./InitialsAvatar";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Attach, Share, type FileInfo } from "./SocialTools";
-import {
-  Plus,
-  Eye,
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-} from "lucide-react";
+import { FiPlus as Plus, FiEye as Eye, FiChevronLeft as ChevronLeft, FiChevronRight as ChevronRight, FiPause as Pause, FiPlay as Play } from "react-icons/fi";
 import { Button } from "./ui/button";
 type Story = {
   id: number;

@@ -1,10 +1,12 @@
+import {SectionSearch, useTerm} from "@/components/SectionSearch";
 import { useRef,useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link, useRoute } from "wouter";
 import { customFetch } from "@workspace/api-client-react";
 import { useAuth, useRequireAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
-import { Bell, Bookmark, BadgeCheck, Flag, ShieldBan } from "lucide-react";
+import { FiBell as Bell, FiBookmark as Bookmark, FiFlag as Flag } from "react-icons/fi";
+import { BadgeCheck, ShieldBan } from "lucide-react";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { AppLayout } from "./AppLayout";
@@ -150,15 +152,15 @@ export function HubLink() {
   return (
     <Link
       href="/hub"
-      className="flex items-center gap-2 rounded-xl p-2 text-primary hover:bg-muted"
+      className={`flex items-center gap-2 rounded-lg p-2.5 ${n ? "bg-primary text-primary-foreground" : "text-primary bg-muted lg:bg-transparent hover:bg-muted"}`}
       aria-label={ar ? "التنبيهات والمحفوظات" : "Notifications and bookmarks"}
     >
-      <Bell size={19} />
+      <Bell size={21} />
       <span className="hidden lg:inline">
         {ar ? "التنبيهات والمحفوظات" : "Notifications & saves"}
       </span>
       {!!n && (
-        <b className="rounded-full bg-primary text-primary-foreground px-2 text-xs">
+        <b className="rounded-full bg-gold text-gold-foreground px-2 text-xs">
           {n}
         </b>
       )}
@@ -175,6 +177,7 @@ export function Verified({ id }: { id: number }) {
   ) : null;
 }
 export function Save({ id }: { id: number }) {
+  const ar = useTranslation().lang === "ar";
   const saved = !!useHub().data?.saved?.includes(id),
     a = useAction();
   return (
@@ -187,7 +190,7 @@ export function Save({ id }: { id: number }) {
         onClick={() => a.send("save", { id, on: !saved }, "")}
       >
         <Bookmark fill={saved ? "currentColor" : "none"} />
-        {saved ? "محفوظ" : "حفظ"}
+        <span className="post-label">{ar ? (saved ? "محفوظ" : "حفظ") : (saved ? "Saved" : "Save")}</span>
       </Button>
       {a.note}
     </span>
@@ -220,6 +223,7 @@ export function Block({ id }: { id: number }) {
   );
 }
 export function Report({ kind, target }: { kind: Kind; target: number }) {
+  const ar = useTranslation().lang === "ar";
   const [open, show] = useState(false),
     [reason, edit] = useState(""),
     a = useAction(),
@@ -232,7 +236,7 @@ export function Report({ kind, target }: { kind: Kind; target: number }) {
         onClick={() => show(true)}
       >
         <Flag size={14} />
-        {del ? "طلب حذف الحساب" : "إبلاغ"}
+        <span className="post-label">{ar ? (del ? "طلب حذف الحساب" : "إبلاغ") : (del ? "Request account deletion" : "Report")}</span>
       </button>
       <Dialog
         open={open}
@@ -311,6 +315,15 @@ export function HubPage() {
     [limit, more] = useState(5),
     [, params] = useRoute("/benefit/:id");
   const data = q.data;
+  const search = useTerm();
+  const ar = useTranslation().lang === "ar";
+  const saved = useQuery({
+    queryKey:["/api/posts", user?.id, "saved", search.term, data?.saved],
+    enabled: !!user && !params && !!search.term,
+    gcTime: 0,
+    queryFn:({signal})=>customFetch<React.ComponentProps<typeof PostCard>["post"][]>(
+      "/api/posts?saved=1&q="+encodeURIComponent(search.term),{signal}),
+  });
   if (!user) return null;
   return (
     <AppLayout>
@@ -371,6 +384,10 @@ export function HubPage() {
             </section>
             <section id="saved" className="space-y-3">
               <h2 className="text-xl font-bold">الفوائد المحفوظة</h2>
+              <SectionSearch kind="saved" search={search}/>
+              {search.term ? saved.isError ? <Button onClick={()=>saved.refetch()}>{ar?"إعادة المحاولة":"Retry"}</Button>
+                : !saved.data ? "…" : !saved.data.length ? <p>{ar?"لا توجد نتائج مطابقة":"No matching results"}</p>
+                : saved.data.filter(x=>data.saved.includes(x.id)).map(x=><PostCard key={x.id} post={x}/>) : <>
               {!data.saved.length && (
                 <p>اختر «حفظ» تحت أي فائدة لتعود إليها هنا.</p>
               )}
@@ -380,6 +397,7 @@ export function HubPage() {
               {data.saved.length > limit && (
                 <Button onClick={() => more(limit + 5)}>المزيد</Button>
               )}
+              </>}
             </section>
             <section className="rounded-2xl border p-4 space-y-3">
               <h2 className="font-bold">الخصوصية والحساب</h2>
@@ -625,9 +643,9 @@ function UpdateNotice({path}:{path:string}){
  const version=Number(navigator.userAgent.match(/TollabMobile\/(\d+)/)?.[1])
  const [hidden,hide]=useState(()=>{try{return Number(localStorage.getItem("next-update-6"))>Date.now()}catch{return false}})
  if(!version||version>=6||hidden||path==="/download")return null
- return <aside dir="rtl" role="status" className="fixed top-3 inset-x-3 max-w-md mx-auto rounded-2xl shadow-xl text-white bg-[#004f46] z-[60] p-4">
+ return <aside dir="rtl" role="status" className="fixed top-3 inset-x-3 max-w-md mx-auto rounded-2xl shadow-xl text-primary-foreground bg-primary z-[60] p-4">
  <strong>تحديث جديد · 1.5.0</strong>
  <p className="my-2 text-sm">حدّث التطبيق واسمح بالإشعارات لتصلك تنبيهات الرسائل والحلقات.</p>
- <div className="flex gap-5 items-center"><a className="bg-white text-primary rounded-xl px-4 py-2 font-bold" href="/Tollab.apk?v=6" download>تنزيل التحديث</a>
+ <div className="flex gap-5 items-center"><a className="bg-card text-primary rounded-xl px-4 py-2 font-bold" href="/Tollab.apk?v=6" download>تنزيل التحديث</a>
  <button onClick={()=>{hide(true);try{localStorage.setItem("next-update-6",String(Date.now()+86400000))}catch{}}}>ذكّرني غدًا</button></div></aside>
 }

@@ -5,7 +5,8 @@ import {GoogleOptions} from "@/components/GoogleOptions";
 import {GenderRequest} from "./download";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, ArrowRight, MapPin, Calendar, Pencil, ShieldCheck, Key, Mail, UserCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { FiArrowLeft as ArrowLeft, FiArrowRight as ArrowRight, FiMapPin as MapPin, FiCalendar as Calendar, FiEdit2 as Pencil, FiKey as Key, FiMail as Mail, FiUserCheck as UserCheck } from "react-icons/fi";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetUser,

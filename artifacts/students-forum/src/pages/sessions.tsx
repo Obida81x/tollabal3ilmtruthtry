@@ -1,7 +1,8 @@
+import { SectionSearch, useTerm, matches } from "@/components/SectionSearch";
 import {GoogleOptions} from "@/components/GoogleOptions";
 import { useState } from "react";
 import { Link } from "wouter";
-import { Video, Radio, Calendar, Plus } from "lucide-react";
+import { FiVideo as Video, FiRadio as Radio, FiCalendar as Calendar, FiPlus as Plus } from "react-icons/fi";
 import {
   useListMeetings,
   useCreateMeeting,
@@ -306,6 +307,8 @@ export default function SessionsPage() {
     path: "/sessions",
   });
   const { user } = useAuth();
+  const search = useTerm();
+  const match = (m: Meeting) => matches(search.value, m.title, m.scholar, m.description);
   const live = useListMeetings(
     { kind: "live" },
     { query: { queryKey: getListMeetingsQueryKey({ kind: "live" }) } },
@@ -328,16 +331,17 @@ export default function SessionsPage() {
             <CreateLiveBroadcastDialog />
           </div>
         )}
+        <SectionSearch kind="sessions" search={search}/>
         <Tabs dir={lang==="ar"?"rtl":"ltr"} defaultValue="live">
           <TabsList className="flex w-full [&>button]:flex-1 [&>button]:px-1" data-testid="tabs-sessions">
-            <TabsTrigger value="live" data-testid="tab-live">{t("sessions.tabLive")}</TabsTrigger>
-            <TabsTrigger value="recorded" data-testid="tab-recorded">{t("sessions.tabRecorded")}</TabsTrigger>
+            <TabsTrigger value="live" data-testid="tab-live">{t("sessions.tabLive")}{search.value.trim() && " (" + (live.data?.filter(match).length ?? 0) + ")"}</TabsTrigger>
+            <TabsTrigger value="recorded" data-testid="tab-recorded">{t("sessions.tabRecorded")}{search.value.trim() && " (" + (recorded.data?.filter(match).length ?? 0) + ")"}</TabsTrigger>
           </TabsList>
           <TabsContent value="live" className="mt-6">
-            <MeetingList items={live.data as Meeting[]} isLoading={live.isLoading} />
+            <MeetingList items={live.data?.filter(match)} isLoading={live.isLoading} />
           </TabsContent>
           <TabsContent value="recorded" className="mt-6">
-            <MeetingList items={recorded.data as Meeting[]} isLoading={recorded.isLoading} />
+            <MeetingList items={recorded.data?.filter(match)} isLoading={recorded.isLoading} />
           </TabsContent>
         </Tabs>
       </div>

@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+import { FiAlertCircle as AlertCircle } from "react-icons/fi";
 import { useTranslation } from "@/lib/i18n";
 
 export default function NotFound() {

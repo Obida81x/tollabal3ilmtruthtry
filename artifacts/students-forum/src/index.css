@@ -6,6 +6,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-gold: hsl(var(--gold));
+  --color-gold-foreground: hsl(var(--gold-foreground));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-border: hsl(var(--border));
@@ -67,8 +69,11 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* LIGHT MODE - PARCHMENT AND EMERALD */
+/* LIGHT MODE - IVORY AND OLIVE */
 :root {
+  color-scheme: light;
+  --gold-foreground: 30.0000 20.6897% 11.3725%;
+  --gold: 39.6330 65.2695% 67.2549%;
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
 
@@ -78,52 +83,52 @@
   --elevate-2: rgba(0,0,0, .08);
 
   /* Backgrounds: warm ivory */
-  --background: 45 33% 98%;
-  --foreground: 176 55% 11%;
+  --background: 47.1429 46.6667% 94.1176%;
+  --foreground: 96.0000 18.0723% 16.2745%;
 
-  --border: 165 15% 82%;
-  --input: 165 15% 82%;
-  --ring: 176 100% 16%;
+  --border: 46.9565 29.8701% 84.9020%;
+  --input: 46.9565 29.8701% 84.9020%;
+  --ring: 94.0541 27.8195% 26.0784%;
 
-  --card: 0 0% 100%;
-  --card-foreground: 176 55% 11%;
-  --card-border: 162 17% 89%;
+  --card: 50.0000 100.0000% 98.8235%;
+  --card-foreground: 96.0000 18.0723% 16.2745%;
+  --card-border: 46.9565 29.8701% 84.9020%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 176 55% 11%;
-  --popover-border: 162 17% 89%;
+  --popover: 50.0000 100.0000% 98.8235%;
+  --popover-foreground: 96.0000 18.0723% 16.2745%;
+  --popover-border: 46.9565 29.8701% 84.9020%;
 
-  /* Primary: Deep emerald green */
-  --primary: 176 100% 16%;
-  --primary-foreground: 40 30% 98%;
+  /* Primary: Olive */
+  --primary: 94.0541 27.8195% 26.0784%;
+  --primary-foreground: 0.0000 0.0000% 100.0000%;
 
   /* Secondary: Gold/Brass */
-  --secondary: 36 96% 29%;
-  --secondary-foreground: 40 30% 98%;
+  --secondary: 37.9310 56.1290% 30.3922%;
+  --secondary-foreground: 0.0000 0.0000% 100.0000%;
 
-  --muted: 164 25% 93%;
-  --muted-foreground: 170 13% 35%;
+  --muted: 76.6667 34.6154% 89.8039%;
+  --muted-foreground: 77.5000 13.6364% 34.5098%;
 
-  --accent: 164 25% 93%;
-  --accent-foreground: 176 55% 11%;
+  --accent: 76.6667 34.6154% 89.8039%;
+  --accent-foreground: 94.0541 27.8195% 26.0784%;
 
-  --destructive: 0 60% 45%;
-  --destructive-foreground: 40 30% 98%;
+  --destructive: 345.5000 61.2245% 38.4314%;
+  --destructive-foreground: 0.0000 0.0000% 100.0000%;
 
-  --sidebar: 0 0% 100%;
-  --sidebar-foreground: 176 55% 11%;
-  --sidebar-border: 162 17% 89%;
-  --sidebar-primary: 176 100% 16%;
-  --sidebar-primary-foreground: 40 30% 98%;
-  --sidebar-accent: 164 25% 93%;
-  --sidebar-accent-foreground: 176 55% 11%;
-  --sidebar-ring: 176 100% 16%;
+  --sidebar: 50.0000 100.0000% 98.8235%;
+  --sidebar-foreground: 96.0000 18.0723% 16.2745%;
+  --sidebar-border: 46.9565 29.8701% 84.9020%;
+  --sidebar-primary: 94.0541 27.8195% 26.0784%;
+  --sidebar-primary-foreground: 0.0000 0.0000% 100.0000%;
+  --sidebar-accent: 76.6667 34.6154% 89.8039%;
+  --sidebar-accent-foreground: 94.0541 27.8195% 26.0784%;
+  --sidebar-ring: 94.0541 27.8195% 26.0784%;
 
-  --chart-1: 176 100% 16%;
-  --chart-2: 36 96% 29%;
-  --chart-3: 20 30% 40%;
-  --chart-4: 180 30% 35%;
-  --chart-5: 0 40% 45%;
+  --chart-1: 94.0541 27.8195% 26.0784%;
+  --chart-2: 39.6330 65.2695% 67.2549%;
+  --chart-3: 37.9310 56.1290% 30.3922%;
+  --chart-4: 77.5000 13.6364% 34.5098%;
+  --chart-5: 345.5000 61.2245% 38.4314%;
 
   --app-font-sans: 'Outfit', 'Cairo', sans-serif;
   --app-font-serif: 'Amiri', serif;
@@ -150,6 +155,9 @@
 }
 
 .dark {
+  color-scheme: dark;
+  --gold-foreground: 30.0000 20.6897% 11.3725%;
+  --gold: 37.7778 71.0526% 70.1961%;
   --button-outline: rgba(255,255,255, .10);
   --badge-outline: rgba(255,255,255, .05);
 
@@ -159,50 +167,50 @@
   --elevate-2: rgba(255,255,255, .09);
 
   /* Backgrounds: Deep Ink */
-  --background: 177 44% 7%;
-  --foreground: 40 48% 96%;
+  --background: 102.8571 14.2857% 9.6078%;
+  --foreground: 53.3333 62.7907% 91.5686%;
 
-  --border: 172 24% 19%;
-  --input: 172 24% 19%;
-  --ring: 166 63% 68%;
+  --border: 90.0000 16.9231% 25.4902%;
+  --input: 90.0000 16.9231% 25.4902%;
+  --ring: 75.4545 47.1429% 72.5490%;
 
-  --card: 174 36% 11%;
-  --card-foreground: 40 48% 96%;
-  --card-border: 172 24% 19%;
+  --card: 100.0000 15.7895% 14.9020%;
+  --card-foreground: 53.3333 62.7907% 91.5686%;
+  --card-border: 90.0000 16.9231% 25.4902%;
 
-  --popover: 174 36% 11%;
-  --popover-foreground: 40 48% 96%;
-  --popover-border: 172 24% 19%;
+  --popover: 100.0000 15.7895% 14.9020%;
+  --popover-foreground: 53.3333 62.7907% 91.5686%;
+  --popover-border: 90.0000 16.9231% 25.4902%;
 
-  --primary: 166 63% 68%;
-  --primary-foreground: 177 44% 7%;
+  --primary: 75.4545 47.1429% 72.5490%;
+  --primary-foreground: 91.5789 40.4255% 9.2157%;
 
-  --secondary: 43 100% 52%;
-  --secondary-foreground: 177 44% 7%;
+  --secondary: 37.7778 71.0526% 70.1961%;
+  --secondary-foreground: 91.5789 40.4255% 9.2157%;
 
-  --muted: 172 24% 19%;
-  --muted-foreground: 166 13% 73%;
+  --muted: 104.2105 17.4312% 21.3725%;
+  --muted-foreground: 73.3333 20.0000% 73.5294%;
 
-  --accent: 172 24% 19%;
-  --accent-foreground: 40 48% 96%;
+  --accent: 104.2105 17.4312% 21.3725%;
+  --accent-foreground: 75.4545 47.1429% 72.5490%;
 
-  --destructive: 0 50% 40%;
-  --destructive-foreground: 40 48% 96%;
+  --destructive: 353.6000 100.0000% 85.2941%;
+  --destructive-foreground: 91.5789 40.4255% 9.2157%;
 
-  --sidebar: 174 36% 11%;
-  --sidebar-foreground: 40 48% 96%;
-  --sidebar-border: 172 24% 19%;
-  --sidebar-primary: 166 63% 68%;
-  --sidebar-primary-foreground: 177 44% 7%;
-  --sidebar-accent: 172 24% 19%;
-  --sidebar-accent-foreground: 40 48% 96%;
-  --sidebar-ring: 166 63% 68%;
+  --sidebar: 100.0000 15.7895% 14.9020%;
+  --sidebar-foreground: 53.3333 62.7907% 91.5686%;
+  --sidebar-border: 90.0000 16.9231% 25.4902%;
+  --sidebar-primary: 75.4545 47.1429% 72.5490%;
+  --sidebar-primary-foreground: 91.5789 40.4255% 9.2157%;
+  --sidebar-accent: 104.2105 17.4312% 21.3725%;
+  --sidebar-accent-foreground: 75.4545 47.1429% 72.5490%;
+  --sidebar-ring: 75.4545 47.1429% 72.5490%;
 
-  --chart-1: 166 63% 68%;
-  --chart-2: 43 100% 52%;
-  --chart-3: 20 30% 60%;
-  --chart-4: 180 30% 50%;
-  --chart-5: 0 40% 55%;
+  --chart-1: 75.4545 47.1429% 72.5490%;
+  --chart-2: 37.7778 71.0526% 70.1961%;
+  --chart-3: 37.7778 71.0526% 70.1961%;
+  --chart-4: 73.3333 20.0000% 73.5294%;
+  --chart-5: 353.6000 100.0000% 85.2941%;
 }
 
 @layer base {
@@ -283,20 +291,40 @@
   .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
     inset: -1px;
   }
-}/* واجهة المحادثة والقصص */
-.tool-dot,.story-ring{display:grid;place-items:center;border-radius:50%;color:var(--primary);background:#0a766412;width:40px;height:40px;flex:none}
-.tool-dot:hover{background:#0a766426}
+}
+
+/* واجهة المحادثة والقصص */
+.tool-dot,.story-ring{display:grid;place-items:center;border-radius:50%;color:hsl(var(--primary));background:hsl(var(--muted));width:40px;height:40px;flex:none}
+.tool-dot:hover{box-shadow:inset 0 0 0 1px hsl(var(--primary))}
 .story-item{display:flex;flex-direction:column;align-items:center;gap:7px;width:76px;flex:none;font-size:13px}
-.story-ring{width:68px;height:68px;background:linear-gradient(145deg,#00736a,#064743 48%,#e8b858 76%,#ba8736);padding:3px}
-.story-ring>*{border:3px solid white;width:100%;height:100%;border-radius:50%}
-.new-ring{background:#e3f2ed;color:#00574f;border:1px dashed #067766}
+.story-ring{width:68px;height:68px;background:hsl(var(--gold));padding:2px}
+.story-ring>*{border:3px solid hsl(var(--card));width:100%;height:100%;border-radius:50%}
+.new-ring{background:hsl(var(--muted));color:hsl(var(--primary));border:1px dashed currentColor}
 .new-ring>*{width:26px;height:26px;border:0}
 @keyframes storyFill{from{width:0}to{width:100%}}
-div.story-stage{display:flex;flex-direction:column;gap:16px;width:min(100vw,480px);height:100vh;height:min(100dvh,900px);padding:24px 16px;color:white;background:radial-gradient(ellipse at 10% 100%,#7a592f,transparent 48%),linear-gradient(155deg,#0e6356,#062c2b 72%);border:none}
+div.story-stage{display:flex;flex-direction:column;gap:16px;width:min(100vw,480px);height:100vh;height:min(100dvh,900px);padding:24px 16px;color:white;background:radial-gradient(ellipse at 10% 100%,#795922,transparent 48%),linear-gradient(155deg,#405530,#171c15 72%);border:none}
 .story-stage>button:last-child{color:white;right:auto;left:14px}
-.thread{margin:auto;max-width:760px;height:100vh;height:100dvh;background:linear-gradient(#f1f7f4,#faf8f3);display:flex;flex-direction:column;overflow-wrap:anywhere}
-.bubble{width:fit-content;max-width:88%;padding:9px 15px;background:white;color:#163f37;box-shadow:0 1px 3px #0a332518;border-radius:22px 22px 22px 5px;margin-inline-start:auto}
-.bubble.mine{background:#00574f;color:white;border-radius:22px 22px 5px 22px;margin-inline-start:0;margin-inline-end:auto}
-.thread-input{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:white;padding:10px 12px calc(10px + env(safe-area-inset-bottom));max-height:55vh;overflow-y:auto}
+.thread{margin:auto;max-width:760px;height:100vh;height:100dvh;background:hsl(var(--background));display:flex;flex-direction:column;overflow-wrap:anywhere}
+.bubble{width:fit-content;max-width:88%;padding:10px;background:hsl(var(--card));color:hsl(var(--foreground));border:1px solid hsl(var(--border));border-radius:18px;margin-inline-start:auto}
+.bubble.mine{background:hsl(var(--muted));margin-inline-start:0;margin-inline-end:auto}
+.thread-input{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:hsl(var(--card));padding:10px 12px calc(10px + env(safe-area-inset-bottom));max-height:55vh;overflow-y:auto}
 .thread-input :is(img,video){max-height:26vh}
 @media(max-width:600px){div.story-stage{border-radius:0}main{min-width:0;overflow-wrap:anywhere}}
+
+:where(button:not(:disabled),a[href]) { cursor:pointer; touch-action:manipulation }
+:where(button:not(:disabled),a[href]):active { opacity:.5 }
+:where(button,a[href]):focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px }
+.mobile-tabs { height:calc(72px + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom) }
+.mobile-tabs :is(a,button) { flex:1; min-width:0; justify-content:center }
+.mobile-tabs svg { width:36px; height:36px; padding:7px; border-radius:14px }
+.mobile-tabs :is([aria-current], [aria-expanded=true], .text-primary) svg,
+.post-tools :is([aria-pressed=true],[aria-expanded=true]) { background:hsl(var(--muted)); color:hsl(var(--primary)) }
+.post-tools button { min-width:42px; min-height:44px; padding:7px; border-radius:14px; gap:5px }
+.post-tools button svg { width:20px; height:20px }
+@media (hover:hover) {
+  .mobile-tabs :is(a,button):hover svg, .post-tools button:hover { background:hsl(var(--muted)) }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(a,button,.mobile-sheet) { transition:none; animation:none }
+}
+.post-tools .post-label { @apply sr-only; }

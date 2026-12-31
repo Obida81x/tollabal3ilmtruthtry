@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, ArrowRight, CheckCircle2, XCircle, Award } from "lucide-react";
+import { FiArrowLeft as ArrowLeft, FiArrowRight as ArrowRight, FiCheckCircle as CheckCircle2, FiXCircle as XCircle, FiAward as Award } from "react-icons/fi";
 import {
   useGetTest,
   useSubmitTestAttempt,
