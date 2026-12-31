@@ -41,7 +41,8 @@ const post = { id: 2, author: user, userId: 1, content: "فائدة", likeCount:
 const data = {
   "/dashboard/summary": { upcomingMeetings: [] },
   "/posts": [post],
-  "/books/2": { id: 2, title: "كتاب", fileUrl: "https://example.org/book.pdf" },
+  "/turath/2": {id:2,title:"Book",pages:2,toc:[],parts:[]},
+  "/turath/2/page/1": {text:"Reading"},
   "/meetings/2": {
     id: 2,
     kind: "live",
@@ -259,10 +260,8 @@ test("اختيار تصنيف وفتح تفاصيل الكتاب", () =>
   renderRoute(
     { name: "المكتبة" },
     {
-      "/books": [
-        { title: "كتاب أول", category: "الفقه", id: 1 },
-        { title: "كتاب ثان", category: "الحديث", id: 2 },
-      ],
+      "/turath?q=&cat=&pdf=0&offset=0":{categories:["الحديث"],count:1,items:[{title:"كتاب أول",id:1}]},
+      ["/turath?q=&cat="+encodeURIComponent("الحديث")+"&pdf=0&offset=0"]:{categories:["الحديث"],count:1,items:[{title:"كتاب ثان",id:2}]},
     },
     async ({ press, go, output }) => {
       await press("الحديث");
@@ -382,7 +381,8 @@ test.each(routes)("English • %s", async (name) => {
     "/tests/2": {
       questions: [{ id: 2, options: ["A", "B"], prompt: "Sample" }],
     },
-    "/books/2": { title: "Book" },
+    "/turath/2": {id:2,title:"Book",pages:2,toc:[],parts:[]},
+  "/turath/2/page/1": {text:"Reading"},
     "/meetings/2": { title: "Class" },
     "/hub": { alerts: [] },
     "/hub/admin?offset=0": { stats: { members: 1 }, cases: [] },
@@ -473,3 +473,13 @@ test("English preserves Arabic names, quiz options and member posts", async () =
     setLocale(false);
   }
 });
+
+test("التنقل في صفحات تراث داخل القارئ",()=>renderRoute({name:"تفاصيل الكتاب",id:2},{
+ "/turath/2": {id:2,title:"Book",pages:2,toc:[],parts:[]},
+ "/turath/2/page/1": {text:"first page"},
+ "/turath/2/page/2": {text:"second page"}
+},async({press,output})=>{
+ expect(output()).toContain("first page");
+ await press("التالي");
+ expect(output()).toContain("second page");
+}));

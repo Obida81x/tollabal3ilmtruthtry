@@ -96,7 +96,7 @@ function sharedRoute(text) {
   if (!url?.startsWith(site + "/")) return null;
   const path = url.slice(site.length);
   const m =
-    /^\/(benefit\/|home\?story=|library\/|sessions\/|tests\/|profile\/)([1-9]\d*)$/.exec(
+    /^\/(benefit\/|home\?story=|library\/turath\/|sessions\/|tests\/|profile\/)([1-9]\d*)$/.exec(
       path,
     );
   if (!m || !Number.isSafeInteger(+m[2])) return null;
@@ -104,7 +104,7 @@ function sharedRoute(text) {
     name: {
       "benefit/": "التعليقات",
       "home?story=": "القصص",
-      "library/": "تفاصيل الكتاب",
+      "library/turath/": "تفاصيل الكتاب",
       "sessions/": "تفاصيل المجلس",
       "tests/": "الاختبار",
       "profile/": "الملف",
@@ -144,9 +144,8 @@ function matches(term, ...fields) {
   const text = fold(fields.join(" "));
   return fold(term).trim().split(/\s+/).every(word => text.includes(word));
 }
-function turath(term) {
-  const q = term.trim();
-  return "https://turath.io/" + (q ? "search?q=" + encodeURIComponent(q) : "");
+function turath(term="",cat="",pdf=false,offset=0) {
+  return "/turath?q="+encodeURIComponent(term.trim())+"&cat="+encodeURIComponent(cat)+"&pdf="+(pdf?"1":"0")+"&offset="+offset;
 }
 function canReply(member, author) {
   return ["male", "female"].includes(member?.gender) && member.gender === author?.gender;

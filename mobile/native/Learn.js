@@ -1,3 +1,4 @@
+import {Reader,Library} from "./Turath";
 import { t } from "./language";
 import React, { useState } from "react";
 import { View, Alert, Image, Share, ScrollView } from "react-native";
@@ -15,7 +16,7 @@ import {
   date,
   confirm,
 } from "./UI";
-import { site, attempt, catalog, matches, turath } from "./core";
+import { site, attempt, catalog, matches } from "./core";
 // بداية الدراسة. الخادم وحده يصحح الاختبار ويقرر صلاحية النشر.
 function Quiz({ test }) {
   const { api } = useApp(),
@@ -108,13 +109,6 @@ function Catalog({ books }) {
         set={set}
         hint={books ? "ابحث عن كتاب أو مؤلف" : "ابحث عن مجلس أو شيخ"}
       />
-      {books && <Card>
-        <T title>{t("مكتبة تراث")}</T>
-        <T small>{t("افتح تراث للقراءة وتحميل النسخة المصوّرة إن توفّرت.")}</T>
-        <B icon="external-link" solid on={() => open(turath(q))}>
-          {q.trim() ? "ابحث في تراث" : "تصفّح تراث"}
-        </B>
-      </Card>}
       {user.isAdmin && (
         <B on={() => go(books ? "إدارة كتاب" : "إدارة مجلس")}>
           {books ? "إضافة كتاب" : "إنشاء مجلس"}
@@ -329,8 +323,6 @@ export default function Learn() {
                   {t(" عضو • ")}
                   {d.postCount}
                   {t(" منشور • ")}
-                  {d.bookCount}
-                  {t(" كتاب • ")}
                   {d.meetingCount}
                   {t(" مجالس")}
                 </T>
@@ -365,7 +357,7 @@ export default function Learn() {
           </Load>
         </>
       );
-    case "تفاصيل الكتاب":
+    case "تفاصيل الكتاب": return <Reader id={id}/>;
     case "تفاصيل المجلس": {
       const books = name === "تفاصيل الكتاب";
       return (
@@ -374,7 +366,7 @@ export default function Learn() {
         </Load>
       );
     }
-    case "المكتبة":
+    case "المكتبة": return <Library/>;
     case "المجالس":
       return <Catalog books={name === "المكتبة"} />;
     case "الاختبارات":

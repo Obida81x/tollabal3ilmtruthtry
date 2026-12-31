@@ -14,11 +14,10 @@ test("بحث متعدد الكلمات دون تغيير النص وبلا اش�
   assert.ok(matches("HADITH", "Hadith"));
   assert.ok(!matches("فقه", "حديث"));
 });
-test("يفتح تراث فقط ويشفّر اسم الكتاب كمعامل واحد", () => {
+test("يبقى البحث داخل المنصة ويشفّر المعاملات", () => {
   const title = "الأدب & الفقه #1";
-  assert.equal(turath("  "), "https://turath.io/");
-  const link = new URL(turath(title));
-  assert.equal(link.origin, "https://turath.io");
-  assert.equal(link.pathname, "/search");
-  assert.deepEqual([...link.searchParams], [["q", title]]);
+  const link = new URL(turath(title,"فقه",true,20),"https://example.org");
+  assert.equal(link.origin, "https://example.org");
+  assert.equal(link.pathname, "/turath");
+  assert.deepEqual([...link.searchParams], [["q", title],["cat","فقه"],["pdf","1"],["offset","20"]]);
 });
