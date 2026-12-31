@@ -22,7 +22,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { MessageCircleQuestion, CheckCircle2, Clock, Eye, AlertCircle, Send } from "lucide-react";
+import { FiHelpCircle as MessageCircleQuestion, FiCheckCircle as CheckCircle2, FiClock as Clock, FiEye as Eye, FiAlertCircle as AlertCircle, FiSend as Send } from "react-icons/fi";
 import { useSEO } from "@/hooks/use-seo";
 import { useTranslation } from "@/lib/i18n";
 import { timeAgo } from "@/lib/utils";

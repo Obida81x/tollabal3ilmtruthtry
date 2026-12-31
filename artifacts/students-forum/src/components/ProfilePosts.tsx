@@ -2,7 +2,8 @@ import { useState, type ComponentProps } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { customFetch } from "@workspace/api-client-react";
-import { LayoutGrid, Rows3, Mic, Video } from "lucide-react";
+import { LayoutGrid, Rows3 } from "lucide-react";
+import { FiMic as Mic, FiVideo as Video } from "react-icons/fi";
 import { PostCard } from "./PostCard";
 import { useTranslation } from "@/lib/i18n";
 type Page = {
@@ -63,7 +64,7 @@ export function ProfilePosts({ id }: { id: number }) {
             <Link
               key={post.id}
               href={"/benefit/" + post.id}
-              className="relative rounded-xl overflow-hidden aspect-square bg-gradient-to-br from-[#00665b] to-[#09332e] text-white flex items-center justify-center"
+              className="relative rounded-xl overflow-hidden aspect-square bg-primary text-primary-foreground flex items-center justify-center"
             >
               {post.imageUrl ? (
                 <img

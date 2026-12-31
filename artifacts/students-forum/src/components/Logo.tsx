@@ -7,7 +7,7 @@ type LogoProps = {
 
 export function Logo({ size = "md", showWordmark = true }: LogoProps) {
   const { t } = useTranslation();
-  const dim = size === "sm" ? 28 : size === "lg" ? 56 : 40;
+  const dim = size === "sm" ? 42 : size === "lg" ? 56 : 40;
   return (
     <div className="flex items-center gap-2.5" data-testid="logo-app">
       <img
@@ -20,8 +20,8 @@ export function Logo({ size = "md", showWordmark = true }: LogoProps) {
       {showWordmark && (
         <div className="hidden sm:flex flex-col gap-1 leading-tight">
           <span
-            className="font-bold text-base text-primary"
-            style={{ fontFamily: "var(--app-font-sans)", direction: "rtl" }}
+            className="font-bold text-2xl text-primary"
+            style={{ fontFamily: "Amiri, serif", direction: "rtl" }}
           >
             {t("ar.studentsOfIlm")}
           </span>

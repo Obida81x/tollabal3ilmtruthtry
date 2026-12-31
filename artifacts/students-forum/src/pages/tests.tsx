@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { GraduationCap, Trophy, ChevronRight, Plus, Trash2, PlusCircle } from "lucide-react";
+import { FiClipboard as GraduationCap, FiAward as Trophy, FiChevronRight as ChevronRight, FiPlus as Plus, FiTrash2 as Trash2, FiPlusCircle as PlusCircle } from "react-icons/fi";
 import {
   useGetTestLeaderboard,
   getGetTestLeaderboardQueryKey,
@@ -41,15 +41,15 @@ import { useSEO } from "@/hooks/use-seo";
 import { useTranslation } from "@/lib/i18n";
 
 const levelStyles: Record<string, string> = {
-  beginner: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-200",
-  intermediate: "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200",
-  advanced: "bg-rose-100 text-rose-900 dark:bg-rose-900/30 dark:text-rose-200",
+  beginner: "bg-muted text-primary",
+  intermediate: "bg-gold text-gold-foreground",
+  advanced: "bg-destructive/10 text-destructive",
 };
 
 const subjectStyles: Record<string, string> = {
-  aqeedah: "bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200",
-  fiqh: "bg-purple-100 text-purple-900 dark:bg-purple-900/30 dark:text-purple-200",
-  hadith: "bg-teal-100 text-teal-900 dark:bg-teal-900/30 dark:text-teal-200",
+  aqeedah: "bg-muted text-primary",
+  fiqh: "bg-gold/25 text-secondary",
+  hadith: "bg-primary text-primary-foreground",
 };
 
 type QuestionDraft = {

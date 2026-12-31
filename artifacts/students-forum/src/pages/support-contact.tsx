@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, ArrowRight, Send, CheckCircle, Mail, MessageCircle, AlertCircle } from "lucide-react";
+import { FiArrowLeft as ArrowLeft, FiArrowRight as ArrowRight, FiSend as Send, FiCheckCircle as CheckCircle, FiMail as Mail, FiMessageCircle as MessageCircle, FiAlertCircle as AlertCircle } from "react-icons/fi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

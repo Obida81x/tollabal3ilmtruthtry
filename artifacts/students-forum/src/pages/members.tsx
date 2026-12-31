@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch, type User } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { Search, Users } from "lucide-react";
+import { FiSearch as Search, FiUsers as Users } from "react-icons/fi";
 import { useRequireAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { AppLayout } from "@/components/AppLayout";

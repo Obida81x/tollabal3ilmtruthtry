@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
-import { BookOpen, Download } from "lucide-react";
+import { FiBookOpen as BookOpen, FiDownload as Download } from "react-icons/fi";
 import {
   useListBooks,
   getListBooksQueryKey,

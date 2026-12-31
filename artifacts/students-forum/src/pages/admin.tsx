@@ -1,19 +1,8 @@
 import {BadgePicker,Review} from "../components/Hub";
 import {AppManagement} from "./download";
 import { useEffect, useState } from "react";
-import {
-  Shield,
-  ShieldCheck,
-  ShieldOff,
-  Lock,
-  Star,
-  Loader2,
-  Plus,
-  Pencil,
-  Trash2,
-  BookOpen,
-  Video,
-} from "lucide-react";
+import { ShieldCheck, Loader2 } from "lucide-react";
+import { FiShield as Shield, FiShieldOff as ShieldOff, FiLock as Lock, FiStar as Star, FiPlus as Plus, FiEdit2 as Pencil, FiTrash2 as Trash2, FiBookOpen as BookOpen, FiVideo as Video } from "react-icons/fi";
 import {
   useAdminListUsers,
   useAdminSetAdmin,
@@ -255,7 +244,7 @@ function AdminMuftis() {
                     <span className="font-medium">{u.displayName}</span>
                     <span className="text-xs text-muted-foreground">@{u.username}</span>
                     {isMufti && (
-                      <Badge className="gap-1 bg-amber-600 hover:bg-amber-700">
+                      <Badge className="gap-1 bg-gold text-gold-foreground">
                         <Star className="h-3 w-3" /> {t("admin.muftis.isMufti")}
                       </Badge>
                     )}
@@ -1185,7 +1174,7 @@ function AdminApplications() {
     finally { setReviewing(null); }
   };
 
-  const statusColor = (s: string) => s === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200" : s === "rejected" ? "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200";
+  const statusColor = (s: string) => s === "approved" ? "bg-muted text-primary" : s === "rejected" ? "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200" : "bg-gold text-gold-foreground";
 
   if (loading) return <div className="py-8 text-center text-muted-foreground"><Loader2 className="animate-spin h-5 w-5 mx-auto" /></div>;
 
@@ -1228,7 +1217,7 @@ function AdminApplications() {
                   onChange={(e) => setMessages((m) => ({ ...m, [app.id]: e.target.value }))}
                 />
                 <div className="flex gap-2">
-                  <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => review(app.id, "approved")} disabled={reviewing === app.id}>
+                  <Button size="sm" className="bg-primary text-primary-foreground" onClick={() => review(app.id, "approved")} disabled={reviewing === app.id}>
                     {reviewing === app.id ? t("admin.applications.reviewing") : t("admin.applications.approve")}
                   </Button>
                   <Button size="sm" variant="outline" className="border-rose-300 text-rose-600 hover:bg-rose-50" onClick={() => review(app.id, "rejected")} disabled={reviewing === app.id}>

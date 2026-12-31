@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, Pin, PinOff, Search, Send, Users } from "lucide-react";
+import { FiArrowRight as ArrowRight, FiBookmark, FiSearch as Search, FiSend as Send, FiUsers as Users } from "react-icons/fi";
 import { useRequireAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
 import { Block, Report, HubLink } from "./Hub";
@@ -157,7 +157,7 @@ export function Mailbox({
                 className="tool-dot me-3"
                 aria-label={g.pinned ? "إلغاء التثبيت" : "تثبيت الحلقة"}
               >
-                {g.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+                <FiBookmark size={20} fill={g.pinned ? "currentColor" : "none"} />
               </button>
             )}
           </div>
@@ -395,7 +395,7 @@ function Thread({ group, id }: { group: boolean; id: number }) {
           <button
             aria-label="إرسال"
             disabled={disabled}
-            className="bg-primary text-primary-foreground rounded-full p-3 disabled:opacity-50"
+            className="bg-primary text-primary-foreground rounded-lg p-3 disabled:opacity-50"
           >
             <Send size={18} />
           </button>

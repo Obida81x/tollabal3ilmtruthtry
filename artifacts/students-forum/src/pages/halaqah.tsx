@@ -1,7 +1,7 @@
 import {Mailbox} from "@/components/Threads";
 import { useState } from "react";
 import { Link } from "wouter";
-import { MessagesSquare, ChevronRight, Plus, Users, UserCheck } from "lucide-react";
+import { FiMessageCircle as MessagesSquare, FiChevronRight as ChevronRight, FiPlus as Plus, FiUsers as Users, FiUserCheck as UserCheck } from "react-icons/fi";
 import {
   useListChatGroupsWithParams,
   getListChatGroupsWithParamsQueryKey,
@@ -117,8 +117,8 @@ export default function HalaqahListPage() {
                 onClick={() => setViewGender("male")}
                 className={`flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium transition-colors ${
                   viewGender === "male"
-                    ? "bg-blue-500 text-white"
-                    : "bg-card text-muted-foreground hover:bg-blue-50"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card text-muted-foreground hover:bg-muted"
                 }`}
               >
                 <Users className="h-3.5 w-3.5" />

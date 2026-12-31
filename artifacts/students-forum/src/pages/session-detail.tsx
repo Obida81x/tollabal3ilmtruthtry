@@ -1,5 +1,5 @@
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, ArrowRight, Radio, Video, Calendar, Clock, ExternalLink } from "lucide-react";
+import { FiArrowLeft as ArrowLeft, FiArrowRight as ArrowRight, FiRadio as Radio, FiVideo as Video, FiCalendar as Calendar, FiClock as Clock, FiExternalLink as ExternalLink } from "react-icons/fi";
 import {
   useGetMeeting,
   getGetMeetingQueryKey,
