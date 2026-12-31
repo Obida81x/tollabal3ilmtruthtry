@@ -1,3 +1,4 @@
+import { SectionSearch, useTerm, matches } from "@/components/SectionSearch";
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
 import { FiBookOpen as BookOpen, FiDownload as Download } from "react-icons/fi";
@@ -17,7 +18,7 @@ import { useTranslation } from "@/lib/i18n";
 
 export default function LibraryPage() {
   useRequireAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   useSEO({
     titleAr: "المكتبة الإسلامية | مجتمع طلاب العلم الشرعي",
     titleEn: "Islamic Library | Tollabal3ilm Community",
@@ -28,6 +29,7 @@ export default function LibraryPage() {
   const { data: books, isLoading } = useListBooks(undefined, {
     query: { queryKey: getListBooksQueryKey() },
   });
+  const search = useTerm();
   const [filter, setFilter] = useState<string>("all");
 
   const categories = useMemo(() => {
@@ -37,9 +39,8 @@ export default function LibraryPage() {
 
   const filtered = useMemo(() => {
     if (!books) return [];
-    if (filter === "all") return books;
-    return books.filter((b) => b.category === filter);
-  }, [books, filter]);
+    return books.filter(b => (filter === "all" || b.category === filter) && matches(search.value,b.title,b.author,b.category,b.description));
+  }, [books, filter, search.value]);
 
   return (
     <AppLayout>
@@ -49,6 +50,7 @@ export default function LibraryPage() {
         subtitle={t("library.subtitle")}
       />
       <div className="px-6 lg:px-10 py-8 max-w-6xl mx-auto">
+        <SectionSearch kind="books" search={search}/>
         <div className="flex flex-wrap gap-2 mb-6">
           <Button
             variant={filter === "all" ? "default" : "outline"}
@@ -124,7 +126,7 @@ export default function LibraryPage() {
         {!isLoading && filtered.length === 0 && (
           <Card className="border-card-border">
             <CardContent className="p-8 text-center text-muted-foreground">
-              {t("library.empty")}
+              {search.value.trim() ? (lang==="ar" ? "لا توجد نتائج مطابقة" : "No matching results") : t("library.empty")}
             </CardContent>
           </Card>
         )}

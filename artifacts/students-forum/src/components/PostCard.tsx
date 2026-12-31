@@ -17,7 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 
-type Author = {avatarUrl?:string|null;
+type Author = {gender?: string;avatarUrl?:string|null;
   id: number;
   username: string;
   displayName: string;
@@ -141,7 +141,7 @@ export function PostCard({ post }: { post: Post }) {
         )}
         <Discussion
           path={`/api/posts/${post.id}/comments`}
-          canComment={!!user}
+          canComment={!!user && (user.gender === "male" || user.gender === "female") && user.gender === post.author.gender}
           like={
           <Button
             variant="ghost"

@@ -83,18 +83,41 @@ async function fetchPostsWithMeta(postIds: number[], viewerId: number | null) {
     }));
 }
 
+// البحث قبل حد النتائج. تعامل مع % و _ كنص عادي ولا تبنِ SQL من إدخال المستخدم.
+function postSearch(input: unknown, own = false) {
+  if (input == null || input === "") return undefined;
+  if (typeof input !== "string" || input.length > 120 || input.includes("\0")) return null;
+  const words = input.toLowerCase().replace(/[ـً-ٰٟ]/g, "").replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return sql`false`;
+  const source = own ? postsTable.content
+    : sql`concat_ws(' ', ${postsTable.content}, ${usersTable.displayName}, ${usersTable.username})`;
+  const normalized = sql`lower(translate(regexp_replace(${source}, '[ـً-ٰٟ]', '', 'g'), 'أإآٱى', 'ااااي'))`;
+  return and(...words.map(word => sql`strpos(${normalized}, ${word}) > 0`));
+}
+
 // منشورات صاحب الجلسة فقط مع تصفح الأقدم بعد أول صفحة
 router.get("/profile/posts",requireUser,async(req,res)=>{
+ const search = postSearch(req.query.q, true);
+ if (search === null) { res.sendStatus(400); return; }
  const before=Number(req.query.before??2147483648)
  if(!Number.isSafeInteger(before)||before<1||before>2147483648){res.sendStatus(400);return}
- const ids=await db.select({id:postsTable.id}).from(postsTable).where(and(eq(postsTable.userId,req.userId!),sql`${postsTable.id}<${before}::bigint`)).orderBy(desc(postsTable.id)).limit(25)
+ const ids=await db.select({id:postsTable.id}).from(postsTable).where(and(search,eq(postsTable.userId,req.userId!),sql`${postsTable.id}<${before}::bigint`)).orderBy(desc(postsTable.id)).limit(25)
  res.set("Cache-Control","private, no-store").json({posts:await fetchPostsWithMeta(ids.slice(0,24).map(p=>p.id),req.userId!),next:ids.length>24?ids[23]!.id:null})
 })
 router.get("/posts", async (req, res): Promise<void> => {
+  const saved = req.query.saved === "1";
+  const viewer = getUserId(req);
+  if (saved && !viewer) { res.sendStatus(401); return; }
+  res.set("Cache-Control", "private, no-store");
+  const search = postSearch(req.query.q);
+  if (search === null) { res.sendStatus(400); return; }
   const ids = await db
     .select({ id: postsTable.id })
     .from(postsTable)
-    .orderBy(desc(postsTable.createdAt))
+    .innerJoin(usersTable, eq(usersTable.id, postsTable.userId))
+    .where(and(search, saved ? sql`exists (select 1 from saved_posts s where s.post_id = ${postsTable.id} and s.owner_id = ${viewer})` : undefined))
+    .orderBy(desc(postsTable.createdAt), desc(postsTable.id))
     .limit(100);
   const result = await fetchPostsWithMeta(
     ids.map((i) => i.id),
@@ -268,12 +291,20 @@ router.post(
       return;
     }
 
-    const [comment] = await db
-      .insert(postCommentsTable)
-      .values({ postId, userId, content: bodyParsed.data.content })
-      .returning();
+    // نتحقق من الحسابين لحظة الإدخال في أمر واحد، بلا استثناء للمشرف أو ثقة ببيانات الواجهة.
+    const result = await db.execute(sql`
+      INSERT INTO post_comments (post_id, user_id, content)
+      SELECT p.id, writer.id, ${bodyParsed.data.content}
+      FROM posts p
+      JOIN users owner ON owner.id = p.user_id
+      JOIN users writer ON writer.id = ${userId}
+      WHERE p.id = ${postId} AND writer.gender IN ('male', 'female')
+        AND owner.gender = writer.gender
+      RETURNING id, post_id AS "postId", user_id AS "userId", content, created_at AS "createdAt"
+    `);
+    const comment = result.rows[0];
     if (!comment) {
-      res.status(500).json({ error: "Failed to create comment" });
+      res.status(403).json({ code: "COMMENT_NOT_ALLOWED", error: "التعليق متاح بين أعضاء من الجنس نفسه فقط." });
       return;
     }
 

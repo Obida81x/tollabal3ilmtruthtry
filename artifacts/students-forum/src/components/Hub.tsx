@@ -1,3 +1,4 @@
+import {SectionSearch, useTerm} from "@/components/SectionSearch";
 import { useRef,useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link, useRoute } from "wouter";
@@ -314,6 +315,15 @@ export function HubPage() {
     [limit, more] = useState(5),
     [, params] = useRoute("/benefit/:id");
   const data = q.data;
+  const search = useTerm();
+  const ar = useTranslation().lang === "ar";
+  const saved = useQuery({
+    queryKey:["/api/posts", user?.id, "saved", search.term, data?.saved],
+    enabled: !!user && !params && !!search.term,
+    gcTime: 0,
+    queryFn:({signal})=>customFetch<React.ComponentProps<typeof PostCard>["post"][]>(
+      "/api/posts?saved=1&q="+encodeURIComponent(search.term),{signal}),
+  });
   if (!user) return null;
   return (
     <AppLayout>
@@ -374,6 +384,10 @@ export function HubPage() {
             </section>
             <section id="saved" className="space-y-3">
               <h2 className="text-xl font-bold">الفوائد المحفوظة</h2>
+              <SectionSearch kind="saved" search={search}/>
+              {search.term ? saved.isError ? <Button onClick={()=>saved.refetch()}>{ar?"إعادة المحاولة":"Retry"}</Button>
+                : !saved.data ? "…" : !saved.data.length ? <p>{ar?"لا توجد نتائج مطابقة":"No matching results"}</p>
+                : saved.data.filter(x=>data.saved.includes(x.id)).map(x=><PostCard key={x.id} post={x}/>) : <>
               {!data.saved.length && (
                 <p>اختر «حفظ» تحت أي فائدة لتعود إليها هنا.</p>
               )}
@@ -383,6 +397,7 @@ export function HubPage() {
               {data.saved.length > limit && (
                 <Button onClick={() => more(limit + 5)}>المزيد</Button>
               )}
+              </>}
             </section>
             <section className="rounded-2xl border p-4 space-y-3">
               <h2 className="font-bold">الخصوصية والحساب</h2>

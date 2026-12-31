@@ -1,3 +1,4 @@
+import {SectionSearch, useTerm, matches} from "./SectionSearch";
 import {Block,Report} from "./Hub";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -65,13 +66,14 @@ export function Discussion({
         : direct
           ? (ar?"تعذّر تحميل الرسائل.":"Could not load messages.")
           : (ar?"تعذّر تحميل التعليقات. حاول مجددًا.":"Could not load comments.");
+  const search = useTerm();
   const latest = q.data?.messages.at(-1)?.id;
   useEffect(() => {
     if (direct && box.current && !before)
       box.current.scrollTop = box.current.scrollHeight;
   }, [latest, before, direct]);
   const send = async () => {
-    if (busy || !text.trim()) return;
+    if ((!direct && !canComment) || busy || !text.trim()) return;
     wait(true);
     fail("");
     try {
@@ -97,7 +99,7 @@ export function Discussion({
     <section className="mt-3 border-t pt-2">
       <div className="post-tools flex flex-wrap items-center gap-1 text-primary">
         {like}
-      {!direct && canComment && (
+      {!direct && user && (
         <Button
           type="button"
           variant="ghost"
@@ -137,6 +139,7 @@ export function Discussion({
                 {ar ? "رسائل أقدم" : "Older messages"}
               </Button>
             )}
+            {!direct && !!q.data?.messages.length && <SectionSearch kind="comments" search={search}/>}
             <div ref={box} className="space-y-2 overflow-y-auto max-h-[48dvh]">
               {!q.data?.messages.length && (
                 <p className="text-sm text-muted-foreground py-3">
@@ -147,7 +150,9 @@ export function Discussion({
                     : "Start the discussion"}
                 </p>
               )}
-              {q.data?.messages.map((m) => (
+              {!!search.value.trim() && !q.data?.messages.some(m=>matches(search.value,m.content,m.author?.displayName)) &&
+                <p>{ar?"لا توجد نتائج مطابقة":"No matching results"}</p>}
+              {q.data?.messages.filter(m=>matches(search.value,m.content,m.author?.displayName)).map((m) => (
                 <article
                   key={m.id}
                   className={
@@ -175,7 +180,11 @@ export function Discussion({
                 </article>
               ))}
             </div>
-            {before ? (
+            {!direct && !canComment ? (
+              <p role="note" className="mt-3 text-sm text-muted-foreground">
+                {ar ? "التعليق متاح بين أعضاء من الجنس نفسه فقط." : "Only members of the same gender as the author can comment."}
+              </p>
+            ) : before ? (
               <Button onClick={() => older(undefined)}>
                 {ar ? "أحدث الرسائل" : "Latest messages"}
               </Button>

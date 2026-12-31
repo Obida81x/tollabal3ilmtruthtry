@@ -1,3 +1,4 @@
+import {SectionSearch, useTerm, matches} from "@/components/SectionSearch";
 import {BadgePicker,Review} from "../components/Hub";
 import {AppManagement} from "./download";
 import { useEffect, useState } from "react";
@@ -101,13 +102,15 @@ function AdminMembers({
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getAdminListUsersQueryKey() });
 
+  const search = useTerm();
   if (isLoading) return <Skeleton className="h-64 w-full" />;
   const users = (data ?? []) as AdminUser[];
 
   return (
     <Card className="border-card-border">
       <CardContent className="p-0 divide-y divide-border">
-        {users.map((u) => {
+        <SectionSearch kind="people" search={search}/>
+          {users.filter(u=>matches(search.value,u.username,u.displayName)).map((u) => {
           const isSelf = u.id === me.id;
           const canChangeAdmin = me.isMainAdmin && !u.isMainAdmin && !isSelf;
           const canChangeActive =
@@ -219,6 +222,7 @@ function AdminMuftis() {
     queryClient.invalidateQueries({ queryKey: getAdminListUsersQueryKey() });
   };
 
+  const search = useTerm();
   if (loadingMuftis || loadingUsers) return <Skeleton className="h-64 w-full" />;
 
   const muftiIds = new Set((muftis ?? []).map((m: { userId: number }) => m.userId));
@@ -234,7 +238,8 @@ function AdminMuftis() {
       </div>
       <Card className="border-card-border">
         <CardContent className="p-0 divide-y divide-border">
-          {users.map((u) => {
+          <SectionSearch kind="people" search={search}/>
+          {users.filter(u=>matches(search.value,u.username,u.displayName)).map((u) => {
             const isMufti = muftiIds.has(u.id);
             return (
               <div key={u.id} className="flex items-center gap-4 p-4" data-testid={`mufti-row-${u.id}`}>
@@ -300,6 +305,7 @@ function AdminFatawaQueue() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getAdminListFatawaQueryKey() });
 
+  const search = useTerm();
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
   const items = (fatawa ?? []) as Array<{
@@ -321,6 +327,7 @@ function AdminFatawaQueue() {
         </h2>
         <p className="text-sm text-muted-foreground">{t("admin.fatawa.subtitle")}</p>
       </div>
+      <SectionSearch kind="fatawa" search={search}/>
       {items.length === 0 ? (
         <Card className="border-card-border">
           <CardContent className="p-8 text-center text-muted-foreground">
@@ -329,7 +336,7 @@ function AdminFatawaQueue() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {items.map((f) => (
+          {items.filter(f=>matches(search.value,f.questionText,f.answerText,f.category)).map((f) => (
             <Card key={f.id} className="border-card-border" data-testid={`fatwa-admin-row-${f.id}`}>
               <CardContent className="p-5 space-y-3">
                 <div className="flex items-start gap-3">
@@ -609,7 +616,8 @@ function AdminLessons() {
     queryClient.invalidateQueries({ queryKey: getListMeetingsQueryKey() });
   };
 
-  const lessons = (data ?? []) as Meeting[];
+  const search = useTerm();
+  const lessons = ((data ?? []) as Meeting[]).filter(x=>matches(search.value,x.title,x.description,x.scholar));
 
   const initialForm: LessonForm | null = editing
     ? {
@@ -690,6 +698,7 @@ function AdminLessons() {
           <Plus className="h-4 w-4" /> {t("admin.lessons.add")}
         </Button>
       </div>
+      <SectionSearch kind="sessions" search={search}/>
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : lessons.length === 0 ? (
@@ -962,7 +971,8 @@ function AdminBooks() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getListBooksQueryKey() });
 
-  const books = (data ?? []) as Book[];
+  const search = useTerm();
+  const books = ((data ?? []) as Book[]).filter(x=>matches(search.value,x.title,x.author,x.category,x.description));
 
   const initialForm: BookForm | null = editing
     ? {
@@ -1037,6 +1047,7 @@ function AdminBooks() {
           <Plus className="h-4 w-4" /> {t("admin.books.add")}
         </Button>
       </div>
+      <SectionSearch kind="books" search={search}/>
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : books.length === 0 ? (

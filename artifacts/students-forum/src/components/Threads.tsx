@@ -1,3 +1,4 @@
+import {SectionSearch, useTerm, matches} from "@/components/SectionSearch";
 import {SharedText} from "./SocialTools";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -189,6 +190,8 @@ function Thread({ group, id }: { group: boolean; id: number }) {
   const me = useRequireAuth(),
     ar = useTranslation().lang === "ar",
     qc = useQueryClient();
+  const find = useTerm();
+  const [finding, toggleFind] = useState(false);
   const root = group ? "/api/chat/groups/" + id : "/api/direct/" + id,
     path = group ? root + "/messages" : root;
   const [text, write] = useState(""),
@@ -284,8 +287,11 @@ function Thread({ group, id }: { group: boolean; id: number }) {
             )
           )}
         </div>
+        <button type="button" aria-label={ar?"بحث":"Search"} aria-expanded={finding}
+          className="tool-dot" onClick={()=>{toggleFind(!finding);find.set("")}}><Search/></button>
         <HubLink />
       </header>
+      {finding && <div className="px-3 pt-2"><SectionSearch kind="messages" search={find}/></div>}
       {peer && (
         <div className="flex items-center justify-end gap-3 px-4 text-xs">
           <Block id={peer.id} />
@@ -322,7 +328,9 @@ function Thread({ group, id }: { group: boolean; id: number }) {
           {data?.more && (
             <button onClick={() => older(rows[0]?.id)}>رسائل أقدم</button>
           )}
-          {rows.map((m) => (
+          {!!find.value.trim() && !!rows.length && !rows.some(m=>matches(find.value,m.content,m.author?.displayName)) &&
+            <p>{ar?"لا توجد نتائج في هذه الصفحة":"No matches on this page"}</p>}
+          {rows.filter(m=>matches(find.value,m.content,m.author?.displayName)).map((m) => (
             <article
               key={m.id}
               className={"bubble " + (m.userId === me?.id ? "mine" : "")}
