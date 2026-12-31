@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, ScrollView, Platform, Share } from "react-native";
 import * as Secure from "expo-secure-store";
 import { Card, T, B, Input, Row, Load, useApp } from "./UI";
-import { api as base, turath, matches } from "./core";
+import { api as base, demo, turath, matches } from "./core";
 
 export function Library() {
   const { english: e, go, user, api, refresh } = useApp();
@@ -199,7 +199,7 @@ export function Reader({ id }) {
           <Pages
             key={id}
             b={b}
-            storage={"turath." + user.id + "." + id}
+            storage={(demo ? "demo.turath." : "turath.") + user.id + "." + id}
             e={e}
           />
         ) : (

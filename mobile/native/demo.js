@@ -28,6 +28,20 @@ const posts = [
   createdAt: now(),
   likeCount: 6 - i,
 }));
+// منشور لاختبار منع التعليق دون إرسال أي شيء إلى حساب فعلي.
+posts.push({
+  id: 3,
+  userId: 4,
+  author: {
+    id: 4,
+    gender: "female",
+    displayName: "عضوة تجريبية",
+    username: "sample",
+  },
+  createdAt: now(),
+  likeCount: 0,
+  content: "من أراد أن يتذكر ما يقرأ فليدوّن فوائده.",
+});
 const stories = [
   {
     user: peer,
@@ -42,23 +56,82 @@ const stories = [
     ],
   },
 ];
+// صفحات تدريبية من تأليفنا، وليست نصوصًا من الكتب الأصلية.
 const books = [
   {
     id: 1,
-    title: "رياض الصالحين",
+    title: "دليل القراءة التجريبي",
+    author: "فريق المنصة",
     category: "الحديث",
-    author: "النووي",
-    language: "العربية",
-    description: "مختارات من الأحاديث في الآداب والأخلاق.",
   },
   {
     id: 2,
-    title: "تيسير الكريم الرحمن",
+    title: "مفاتيح المراجعة",
+    author: "فريق المنصة",
     category: "التفسير",
-    author: "السعدي",
-    description: "تفسير للقرآن الكريم.",
   },
-];
+].map((b) => ({ ...b, pages: 2, pdf: false }));
+const hiddenBooks = new Set();
+function library(path, query, data, method) {
+  const { matches } = require("./core");
+  const filters = new URLSearchParams(query || "");
+  const hidden = path === "/turath/manage/hidden";
+  if (hidden && !me.isMainAdmin) unavailable();
+  if ((hidden || path === "/turath") && method === "GET") {
+    const visible = books.filter((b) => hiddenBooks.has(b.id) === hidden);
+    const cat = filters.get("cat"),
+      start = Math.max(0, Number(filters.get("offset")) || 0);
+    const rows = visible.filter(
+      (b) =>
+        (!cat || b.category === cat) &&
+        filters.get("pdf") !== "1" &&
+        matches(filters.get("q") || "", b.title, b.author, b.category),
+    );
+    return {
+      categories: [...new Set(visible.map((b) => b.category))],
+      total: visible.length,
+      count: rows.length,
+      items: rows.slice(start, start + 20),
+    };
+  }
+  const match = /^\/turath\/(manage\/)?(\d+)(?:\/page\/([12]))?$/.exec(path);
+  const book = match && books.find((b) => b.id === Number(match[2]));
+  if (!book) unavailable();
+  if (
+    match[1] &&
+    me.isMainAdmin &&
+    method === "PUT" &&
+    typeof data?.hidden === "boolean" &&
+    !match[3]
+  ) {
+    if (data.hidden) hiddenBooks.add(book.id);
+    else hiddenBooks.delete(book.id);
+    return { id: book.id, hidden: data.hidden };
+  }
+  if (hiddenBooks.has(book.id) || match[1] || method !== "GET") unavailable();
+  const toc = [
+    { page: 1, title: "قبل القراءة" },
+    { page: 2, title: "بعد القراءة" },
+  ];
+  if (!match[3])
+    return {
+      ...book,
+      toc,
+      info: "عينة محلية لتجربة القارئ دون اتصال بتراث.",
+      parts: [],
+    };
+  const page = Number(match[3]);
+  return {
+    printed: String(page),
+    volume: "1",
+    heading: toc[page - 1].title,
+    text:
+      page === 1
+        ? "دوّن في بداية جلستك سؤالًا تريد أن تجد إجابته في هذا الكتاب."
+        : "أغلق الكتاب، ثم اكتب الإجابة بلغتك وراجعها على ضوء ما قرأت.",
+  };
+}
+
 const meetings = [
   {
     id: 1,
@@ -114,8 +187,14 @@ function simulate(path, data, method) {
   const [p, q] = path.split("?"),
     id = Number(p.split("/")[2]);
   const term = new URLSearchParams(q || "").get("q") || "";
-  const filterPost = row => require("./core").matches(term, row.content,
-    p === "/posts" ? row.author.displayName + " " + row.author.username : "");
+  const filterPost = (row) =>
+    require("./core").matches(
+      term,
+      row.content,
+      p === "/posts" ? row.author.displayName + " " + row.author.username : "",
+    );
+  if (p === "/turath" || p.startsWith("/turath/"))
+    return library(p, q, data, method);
   const post = posts.find((x) => x.id === id);
   if (p === "/auth/login") return { ...me, token: "local-preview" };
   if (["/visit", "/auth/logout", "/auth/logout-all"].includes(p)) return {};
@@ -133,7 +212,16 @@ function simulate(path, data, method) {
   }
   if (p === "/posts" || p === "/stories") {
     const story = p === "/stories";
-    if (!data) return story ? stories : posts.filter(filterPost).filter(x => !new URLSearchParams(q || "").has("saved") || hub.saved.includes(x.id));
+    if (!data)
+      return story
+        ? stories
+        : posts
+            .filter(filterPost)
+            .filter(
+              (x) =>
+                !new URLSearchParams(q || "").has("saved") ||
+                hub.saved.includes(x.id),
+            );
     const row = {
       id: serial++,
       createdAt: now(),
@@ -164,6 +252,7 @@ function simulate(path, data, method) {
   }
   if (p.endsWith("/comments")) {
     const list = (comments[id] ??= []);
+    if (data && !require("./core").canReply(me, post?.author)) unavailable();
     if (data)
       list.push({
         id: serial++,
@@ -231,7 +320,6 @@ function simulate(path, data, method) {
     "/tests/leaderboard": [
       { user: peer, bestPercentage: 100, attemptsCount: 1, totalScore: 1 },
     ],
-    "/books": books,
     "/meetings": meetings,
     "/dashboard/summary": {
       memberCount: 2,
@@ -244,7 +332,6 @@ function simulate(path, data, method) {
     "/support/contact-email": { email: "demo@example.invalid" },
   };
   if (p === "/tests" && q && q !== "subject=hadith") return [];
-  if (p.startsWith("/books/")) return books.find((x) => x.id === id);
   if (p.startsWith("/meetings/")) return meetings.find((x) => x.id === id);
   return map[p] || [];
 }
