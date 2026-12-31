@@ -1,3 +1,4 @@
+import { SectionSearch, useTerm, matches } from "@/components/SectionSearch";
 import { useState } from "react";
 import { Link } from "wouter";
 import { FiClipboard as GraduationCap, FiAward as Trophy, FiChevronRight as ChevronRight, FiPlus as Plus, FiTrash2 as Trash2, FiPlusCircle as PlusCircle } from "react-icons/fi";
@@ -96,9 +97,12 @@ export default function TestsPage() {
   const [formSuccess, setFormSuccess] = useState(false);
 
   const params = activeSubject === "all" ? undefined : { subject: activeSubject };
-  const { data: tests, isLoading,isError,refetch } = useListTestsWithParams(params, {
+  const search = useTerm();
+  const { data: allTests, isLoading,isError,refetch } = useListTestsWithParams(params, {
     query: { queryKey: getListTestsWithParamsQueryKey(params) },
   });
+  const tests = allTests?.filter(x => matches(search.value, x.title, x.description, x.subject,
+    t(`tests.level.${x.level}`), t(`tests.subject.${x.subject ?? "aqeedah"}` as Parameters<typeof t>[0])));
   const { data: leaderboard } = useGetTestLeaderboard({
     query: { queryKey: getGetTestLeaderboardQueryKey() },
   });
@@ -196,6 +200,7 @@ export default function TestsPage() {
 
       {/* Subject filter tabs */}
       <div className="px-6 lg:px-10 pt-4 max-w-5xl mx-auto flex flex-wrap gap-2 items-center">
+        <SectionSearch kind="tests" search={search}/>
         {SUBJECTS.map((s) => (
           <button
             key={s.value}
@@ -229,7 +234,7 @@ export default function TestsPage() {
           {!isLoading && tests?.length === 0 && (
             <Card className="border-card-border">
               <CardContent className="p-6 text-center text-muted-foreground">
-                {t("tests.noTests")}
+                {search.value.trim() ? (lang==="ar" ? "لا توجد نتائج مطابقة" : "No matching results") : t("tests.noTests")}
               </CardContent>
             </Card>
           )}

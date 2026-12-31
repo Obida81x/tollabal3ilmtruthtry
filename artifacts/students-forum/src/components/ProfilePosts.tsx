@@ -1,3 +1,4 @@
+import { SectionSearch, useTerm } from "@/components/SectionSearch";
 import { useState, type ComponentProps } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -14,12 +15,13 @@ type Page = {
 export function ProfilePosts({ id }: { id: number }) {
   const [grid, choose] = useState(true),
     ar = useTranslation().lang === "ar";
+  const search = useTerm();
   const q = useInfiniteQuery({
-    queryKey: ["profilePosts", id],
+    queryKey: ["profilePosts", id, search.term],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
       customFetch<Page>(
-        "/api/profile/posts" + (pageParam ? "?before=" + pageParam : ""),
+        "/api/profile/posts?q=" + encodeURIComponent(search.term) + (pageParam ? "&before=" + pageParam : ""),
         { signal },
       ),
     getNextPageParam: (p) => p.next,
@@ -27,6 +29,7 @@ export function ProfilePosts({ id }: { id: number }) {
   const posts = q.data?.pages.flatMap((p) => p.posts) ?? [];
   return (
     <section className="space-y-3 mt-6">
+      <SectionSearch kind="profile" search={search}/>
       <div className="flex gap-2 items-center">
         <h2 className="font-semibold text-lg flex-1">
           {ar ? "منشوراتي" : "My posts"}
@@ -54,7 +57,7 @@ export function ProfilePosts({ id }: { id: number }) {
         </button>
       ) : q.isLoading ? (
         "…"
-      ) : !posts.length ? (
+      ) : !posts.length && search.term ? <p>{ar ? "لا توجد نتائج مطابقة" : "No matching results"}</p> : !posts.length ? (
         <Link href="/home" className="block text-center p-6 rounded-2xl border">
           {ar ? "شارك أول فائدة" : "Share your first post"}
         </Link>

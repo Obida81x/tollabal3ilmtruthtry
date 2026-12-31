@@ -1,6 +1,7 @@
+import { SectionSearch, useTerm, matches } from "@/components/SectionSearch";
 import { useState } from "react";
 import {
-  useListFatawa,
+  useListFatawa, useListPublicFatawa, getListPublicFatawaQueryKey,
   useCreateFatwa,
   getListFatawaQueryKey,
 } from "@workspace/api-client-react";
@@ -51,7 +52,7 @@ function Consent({id,answeredAt}:{id:number;answeredAt:string}){
 // نهاية موافقة السائل
 export default function FatawaPage() {
   const user = useRequireAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   useSEO({
     titleAr: "الفتاوى الشرعية | مجتمع طلاب العلم الشرعي",
     titleEn: "Islamic Fatwas | Tollabal3ilm Community",
@@ -60,9 +61,16 @@ export default function FatawaPage() {
     path: "/fatawa",
   });
   const queryClient = useQueryClient();
-  const { data: fatawa, isLoading, error: listError } = useListFatawa({
-    query: { queryKey: getListFatawaQueryKey() },
+  const search = useTerm();
+  const [published, showPublished] = useState(false);
+  const own = useListFatawa({
+    query: { queryKey: [...getListFatawaQueryKey(), user?.id], enabled: !!user && !published },
   });
+  const visible = useListPublicFatawa({
+    query: { queryKey: getListPublicFatawaQueryKey(), enabled: published },
+  });
+  const {data: records, isLoading, error: listError} = published ? visible : own;
+  const fatawa = records?.filter(x=>matches(search.value,x.questionText,x.answerText,x.category));
   const create = useCreateFatwa();
 
   const [open, setOpen] = useState(false);
@@ -156,6 +164,15 @@ export default function FatawaPage() {
         subtitle={t("fatawa.subtitle")}
       />
       <div className="px-6 lg:px-10 py-8 max-w-3xl mx-auto space-y-6">
+        <div className="flex gap-2 flex-wrap">
+          <Button aria-pressed={!published} variant={published?"secondary":"default"} onClick={()=>showPublished(false)}>
+            {isMuftiOrAdmin ? (lang==="ar"?"صندوق الأسئلة":"Inbox") : (lang==="ar"?"أسئلتي":"My questions")}
+          </Button>
+          <Button aria-pressed={published} variant={published?"default":"secondary"} onClick={()=>showPublished(true)}>
+            {lang==="ar"?"الفتاوى المنشورة":"Published rulings"}
+          </Button>
+        </div>
+        <SectionSearch kind="fatawa" search={search}/>
         <div className="flex justify-end">
           <Button onClick={() => { setOpen(true); setSubmitError(null); }} className="gap-2" data-testid="button-ask-fatwa">
             <MessageCircleQuestion className="h-4 w-4" />
@@ -182,7 +199,7 @@ export default function FatawaPage() {
         {!isLoading && !listError && (!fatawa || fatawa.length === 0) && (
           <Card className="border-card-border">
             <CardContent className="p-8 text-center text-muted-foreground">
-              {t("fatawa.empty")}
+              {search.value.trim() ? (lang==="ar" ? "لا توجد نتائج مطابقة" : "No matching results") : t("fatawa.empty")}
             </CardContent>
           </Card>
         )}
@@ -211,7 +228,7 @@ export default function FatawaPage() {
                     </Badge>
                   </div>
                   {f.status==="answered"&&(f as {mine?:boolean}).mine&&<Consent key={String(f.answeredAt)} id={f.id} answeredAt={String(f.answeredAt)}/>}
-                  {f.status==="published"&&<Badge>منشورة</Badge>}
+                  {f.status==="published"&&<Badge>{lang==="ar"?"منشورة":"Published"}</Badge>}
                   {f.category && (
                     <Badge variant="outline" className="text-xs">{f.category}</Badge>
                   )}
