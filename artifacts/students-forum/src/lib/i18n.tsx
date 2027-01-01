@@ -1056,6 +1056,8 @@ function getInitialLang(): Language {
   if (typeof window === "undefined") return "en";
   const stored = window.localStorage.getItem(STORAGE_KEY);
   if (stored === "en" || stored === "ar") return stored;
+  // نحافظ على لغة الصفحات العامة بعد تشغيل React مع أولوية اختيار الزائر المحفوظ.
+  if (["/", "/download", "/download/"].includes(window.location.pathname)) return "ar";
   const browser = window.navigator.language?.toLowerCase() ?? "";
   if (browser.startsWith("ar")) return "ar";
   return "en";
