@@ -78,17 +78,17 @@ export default function LandingPage() {
             style={{ fontFamily: "var(--app-font-serif)" }}
             data-testid="text-hero-arabic"
           >
-            مجتمع طلبة العلم
+            {lang === "ar" ? "Tollab Al3ilm" : "مجتمع طلبة العلم"}
           </div>
           <h1
             className="text-3xl sm:text-4xl lg:text-6xl font-bold leading-[1.5] text-foreground"
             style={{ fontFamily: "var(--app-font-serif)" }}
             data-testid="text-hero-title"
           >
-            {t("landing.heroTitleLine1")}
+            {lang === "ar" ? "مجتمع طلبة العلم" : t("landing.heroTitleLine1")}
             <br />
             <span className="text-primary">
-              {t("landing.heroTitleLine2")}
+              {lang === "ar" ? "على منهج السلف الصالح" : t("landing.heroTitleLine2")}
             </span>
           </h1>
           <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -169,6 +169,15 @@ export default function LandingPage() {
           <Button asChild size="lg" className="mt-10" data-testid="button-cta-bottom">
             <Link href="/register">{t("landing.beginJourney")}</Link>
           </Button>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-6 pb-16 leading-8">
+        <h2 className="text-2xl font-bold mb-5">{lang === "ar" ? "كيف أبدأ في مجتمع طلبة العلم؟" : "Getting started with Tollab Al3ilm"}</h2>
+        <p>{lang === "ar" ? "بعد إنشاء حسابك، اختر مجلسًا علميًا من جدول الدروس. ابحث عن الكتاب في مكتبة تراث، واقرأ منه قبل المجلس، ثم شارك ما تعلّمته في حلقتك. وللمراجعة، جرّب اختبارات العقيدة والحديث والفقه." : "Create an account and choose a session from the schedule. Look up the book in the Turath library, read ahead, then share your notes with your study circle. Review what you learned with quizzes on creed, hadith and fiqh."}</p>
+        <div className="flex flex-wrap gap-5 mt-4 text-primary underline underline-offset-4">
+          <a href="/about.html">{lang === "ar" ? "آداب المشاركة في الحلقات" : "Study circle guidelines"}</a>
+          <Link href="/download">{lang === "ar" ? "تثبيت التطبيق على أندرويد وآيفون" : "Install on Android or iPhone"}</Link>
         </div>
       </section>
 
