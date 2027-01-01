@@ -32,9 +32,9 @@ export default function DownloadPage() {
   const [stores, set] = useState<Store[]>([]);
   const [install, update] = useState(pending);
   useSEO({
-    titleAr: "حمّل تطبيقنا | مجتمع طلبة العلم",
+    titleAr: "تحميل تطبيق مجتمع طلبة العلم للأندرويد وتثبيته على آيفون",
     titleEn: "Download our app | Tollab",
-    descAr: "حمّل تطبيق مجتمع طلبة العلم أو أضفه إلى شاشتك الرئيسية.",
+    descAr: "نزّل تطبيق مجتمع طلبة العلم للأندرويد بصيغة APK، أو اتبع خطوات إضافة تطبيق الويب إلى شاشة آيفون وآيباد من Safari.",
     descEn: "Install the app on your phone.",
     path: "/download",
   });
