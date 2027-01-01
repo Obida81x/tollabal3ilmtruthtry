@@ -2,7 +2,7 @@
 
 منصة عربية للتعلّم والمشاركة بين طلبة العلم. يجتمع الطالب مع زملائه في الحلقات، وينشر الفوائد، ويتابع المجالس، ويقرأ الكتب، ويختبر نفسه، ويرسل سؤاله للمفتي. يقرّر صاحب السؤال نشر الإجابة بعد الاطلاع عليها.
 
-[المنصة](https://tollabal3ilmtruthtry-api-server.vercel.app/) · [تحميل التطبيق](https://tollabal3ilmtruthtry-api-server.vercel.app/download) · [تقرير الاستضافة والنقل](docs/HOSTING-AR.md) · [تطوير React Native](https://github.com/Obida81x/tollabal3ilmtruthtry/tree/feature/react-native-2/mobile/native)
+[المنصة](https://tollabal3ilmcommunity.vercel.app/) · [تحميل التطبيق](https://tollabal3ilmcommunity.vercel.app/download) · [تقرير الاستضافة والنقل](docs/HOSTING-AR.md) · [تطوير React Native](https://github.com/Obida81x/tollabal3ilmtruthtry/tree/feature/react-native-2/mobile/native)
 
 ## حالة التطبيقات
 

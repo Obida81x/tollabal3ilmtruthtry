@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "@/lib/i18n";
 
-const BASE_URL = "https://tollabal3ilmtruthtry-api-server.vercel.app";
+const BASE_URL = "https://tollabal3ilmcommunity.vercel.app";
 
 interface SEOProps {
   titleAr: string;
