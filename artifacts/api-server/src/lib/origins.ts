@@ -8,6 +8,7 @@ export function originPolicy(
 ) {
   const trusted = new Set([
     "https://tollabal3ilmtruthtry-api-server.vercel.app",
+    "https://tollabal3ilmcommunity.vercel.app",
   ]);
   const development = mode === "development" || mode === "test";
   if (development) {

@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://tollabal3ilmtruthtry-api-server.vercel.app/sitemap.xml
+Sitemap: https://tollabal3ilmcommunity.vercel.app/sitemap.xml

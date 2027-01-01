@@ -121,7 +121,7 @@ test("سياسة المصادر والفحص والوسائط", async (t) => {
     server.close();
   });
   await t.test("الواجهة الأصلية ونطاق إضافي محدد وطلبات الجوال", async () => {
-    for (const allowed of [origin, "https://extra.example.test"]) {
+    for (const allowed of [origin, "https://tollabal3ilmcommunity.vercel.app", "https://extra.example.test"]) {
       const result = await localFetch(base + "/healthz", {
         headers: { origin: allowed },
       });
@@ -143,6 +143,7 @@ test("سياسة المصادر والفحص والوسائط", async (t) => {
     for (const denied of [
       "null",
       origin + ".example.test",
+      "https://tollabal3ilmcommunity.vercel.app.example.test",
       "http://localhost:5173",
     ]) {
       const result = await localFetch(base + "/healthz", {

@@ -43,7 +43,7 @@ export async function requestEnrollment(req: Request, res: Response) {
     subject: "تأكيد بريدك في مجتمع طلبة العلم",
     text,
     html:
-      '<div dir="rtl" lang="ar" style="padding:28px;background:#fff5e6;color:#003d39;border-top:5px solid #ffba08;border-radius:18px;font-family:Arial"><img src="https://tollabal3ilmtruthtry-api-server.vercel.app/icon-192.png?v=2" alt="" width="52" height="52" style="border-radius:12px"><h2>مجتمع طلبة العلم</h2><p>أدخل هذا الرمز لتأكيد بريدك وإتمام التسجيل.</p><strong dir="ltr" style="font-size:32px;letter-spacing:7px">' +
+      '<div dir="rtl" lang="ar" style="padding:28px;background:#fff5e6;color:#003d39;border-top:5px solid #ffba08;border-radius:18px;font-family:Arial"><img src="https://tollabal3ilmcommunity.vercel.app/icon-192.png?v=2" alt="" width="52" height="52" style="border-radius:12px"><h2>مجتمع طلبة العلم</h2><p>أدخل هذا الرمز لتأكيد بريدك وإتمام التسجيل.</p><strong dir="ltr" style="font-size:32px;letter-spacing:7px">' +
       code +
       "</strong><p>صالح لعشر دقائق. إذا لم تطلبه تجاهل الرسالة ولا تشارك الرمز.</p></div>",
   });
