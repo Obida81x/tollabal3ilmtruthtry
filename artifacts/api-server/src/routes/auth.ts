@@ -111,18 +111,19 @@ router.post("/auth/login", async (req, res) => {
     res.status(400).json({ error: "Invalid request" });
     return;
   }
-  const username = parsed.data.username.trim().toLowerCase();
-  if (
-    !(await allow("login-ip", req.ip ?? "unknown", 60)) ||
-    !(await allow("login", username, 5))
-  ) {
-    return tooMany(res);
+  // نقبل المعرّف أو البريد غير المكرّر. يحسب المساران محاولات الحساب معًا.
+  const identifier = parsed.data.username.trim().toLowerCase().replace(/^@(?=[a-z0-9_]+$)/, "");
+  if (!(await allow("login-ip", req.ip ?? "unknown", 60))) return tooMany(res);
+  if (!identifier || identifier.length > 254) {
+    res.status(400).json({ error: "Invalid request" });
+    return;
   }
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.username, username))
-    .limit(1);
+  const matches = await db.select().from(usersTable)
+    .where(identifier.includes("@") ? eq(usersTable.email, identifier) : eq(usersTable.username, identifier))
+    .limit(2);
+  const user = matches.length === 1 ? matches[0] : undefined;
+  const username = user?.username ?? identifier;
+  if (!(await allow("login", username, 5))) return tooMany(res);
   if (
     !user?.isActive ||
     !verifyPassword(parsed.data.password, user.passwordHash, user.passwordSalt)
