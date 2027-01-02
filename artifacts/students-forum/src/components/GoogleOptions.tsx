@@ -27,6 +27,8 @@ export function GoogleOptions({
   )
     return null;
   async function run(action: string) {
+    if (busy) return;
+    note("");
     set(true);
     try {
       const r = await fetch("/api/google/" + action, {
@@ -34,7 +36,17 @@ export function GoogleOptions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ link: mode === "link" }),
       });
-      if (!r.ok) throw Error();
+      if (!r.ok) {
+        note(r.status === 429 ? "محاولات كثيرة. انتظر 15 دقيقة قبل المحاولة مجددًا."
+          : r.status === 401 ? "انتهت الجلسة. سجّل الدخول مجددًا قبل ربط Google."
+          : r.status === 403 ? "رفض الخادم الطلب. افتح الموقع مباشرة في المتصفح. (403)"
+          : "تعذّر بدء طلب Google. رمز الاستجابة " + r.status);
+        return;
+      }
+      if (!r.headers.get("content-type")?.includes("application/json")) {
+        note("وصل رد غير متوقع. افتح الموقع مباشرة في المتصفح ثم حدّث الصفحة.");
+        return;
+      }
       const result = await r.json();
       if (action === "meet") onMeet?.(result.url);
       else if (action === "unlink") note("تم فصل حساب Google");
@@ -43,7 +55,7 @@ export function GoogleOptions({
         window.location.assign(result.url);
       }
     } catch {
-      note("تعذر إتمام العملية. حاول مجدداً.");
+      note("لم يكتمل الاتصال بخدمة Google. تحقق من الإنترنت وافتح الموقع في المتصفح.");
     } finally {
       set(false);
     }
@@ -77,7 +89,7 @@ export function GoogleOptions({
       )}
       <span role="status">
         {msg ||
-          (status==="unlinked"?"لديك حساب بهذا البريد. ادخل بكلمة مرور المنصة ثم اربط Google من ملفك الشخصي.":status === "failed"
+          (status==="switch"?"حساب Google غير مسجل. سجّل الخروج أولًا لإنشاء حساب جديد.":status==="unlinked"?"لديك حساب بهذا البريد. ادخل بكلمة مرور المنصة ثم اربط Google من ملفك الشخصي.":status === "failed"
             ? "لم يكتمل التحقق من Google. أعد المحاولة من نفس المتصفح واسمح بملفات تعريف الارتباط."
             : status === "linked"
               ? "تم الربط"
