@@ -14,6 +14,8 @@ declare module "express-session" {
   }
 }
 const router = Router();
+const communityOrigin = "https://tollabal3ilmcommunity.vercel.app";
+const legacyOrigin = "https://tollabal3ilmtruthtry-api-server.vercel.app";
 function client() {
   const {
     GOOGLE_LOGIN_ID: id,
@@ -50,7 +52,14 @@ router.post("/google/start", async (req, res) => {
   }
   if (!(await allow("google-start", req.ip ?? "unknown", 60)))
     return tooMany(res);
-  const state = randomBytes(32).toString("hex");
+  // بداية تحديد مسار العودة. ملف الجلسة خاص بالنطاق الذي بدأ منه العضو.
+  const origin = req.get("origin");
+  const callbackOrigin = new URL(process.env.GOOGLE_LOGIN_CALLBACK!).origin;
+  const route = origin === communityOrigin && callbackOrigin === legacyOrigin
+    ? "community." : origin === legacyOrigin && callbackOrigin === communityOrigin
+      ? "legacy." : "";
+  const state = route + randomBytes(32).toString("hex");
+  // نهاية تحديد مسار العودة.
   delete req.session.googleSignup;
   req.session.googleFlow = {
     state,
@@ -66,12 +75,28 @@ router.post("/google/start", async (req, res) => {
     }),
   });
 });
-router.get("/google/callback", async (req, res) => {
+// نعيد الرد إلى مسار ثابت في أحد عنواني المنصة فقط. لا نقبل روابط من المستخدم.
+// لا يتم تبادل الرمز إلا بعد فحص الحالة والجلسة على النطاق الذي بدأ الطلب.
+router.get(["/google/callback", "/google/finish"], async (req, res) => {
+  res.set("Referrer-Policy", "no-referrer");
+  const { state, code } = req.query;
+  if (req.path === "/google/callback" && typeof state === "string" &&
+      /^(community|legacy)\.[a-f0-9]{64}$/.test(state)) {
+    const target = state.startsWith("community.") ? communityOrigin : legacyOrigin;
+    if (typeof code !== "string" || !code || code.length > 4096 || req.query.error) {
+      res.redirect(303, target + "/login?google=failed");
+      return;
+    }
+    const params = new URLSearchParams({ state, code });
+    res.redirect(303, target + "/api/google/finish?" + params.toString());
+    return;
+  }
   const flow = req.session.googleFlow,
     oauth = client();
   const fail = () => res.redirect("/login?google=failed");
   if (
     !flow ||
+    typeof flow.state !== "string" || !flow.state ||
     Date.now() - flow.time > 600000 ||
     flow.state !== req.query.state ||
     typeof req.query.code !== "string" ||

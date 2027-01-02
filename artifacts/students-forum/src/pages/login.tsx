@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   useLogin,
+  getCurrentUser,
   getGetCurrentUserQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,9 @@ export default function LoginPage() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const login = useLogin();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const ar = lang === "ar";
+  const [checking, setChecking] = useState(false);
   useSEO({
     titleAr: "تسجيل الدخول | مجتمع طلاب العلم الشرعي",
     titleEn: "Login | Tollabal3ilm Community",
@@ -36,18 +39,40 @@ export default function LoginPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (checking || login.isPending) return;
     setError(null);
     login.mutate(
       { data: { username: username.trim(), password, rememberMe } },
       {
         onSuccess: async (data) => {
           replaceLocalToken((data as { token?: string }).token, rememberMe);
-          queryClient.removeQueries({ type: "inactive" });
-          await queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() });
-          setLocation("/home");
+          // تحقق من وصول ملف الجلسة قبل مغادرة صفحة الدخول.
+          setChecking(true);
+          try {
+            const queryKey = getGetCurrentUserQueryKey();
+            await queryClient.cancelQueries({ queryKey });
+            const current = await getCurrentUser({ cache: "no-store" });
+            if (!current.user || current.user.id !== data.id) {
+              setError(ar ? "لم تُحفظ جلسة الدخول. اسمح بملفات تعريف الارتباط لهذا الموقع ثم حاول مجددًا." : "Session not saved. Allow cookies for this site and try again.");
+              return;
+            }
+            queryClient.removeQueries({ type: "inactive" });
+            queryClient.setQueryData(queryKey, current);
+            setLocation("/home");
+          } catch {
+            setError(ar ? "تعذّر تأكيد الجلسة. حدّث الصفحة وتحقق من اتصالك." : "Could not confirm your session. Refresh and check your connection.");
+          } finally {
+            setChecking(false);
+          }
         },
         onError: (err) => {
-          setError(err && typeof err === "object" && "status" in err && err.status === 429 ? t("security.limited") : t("login.failed"));
+          const status = err && typeof err === "object" && "status" in err ? err.status : 0;
+          if (status === 429) return setError(t("security.limited"));
+          if (status === 401 || status === 400) return setError(ar
+            ? "تحقق من اسم المستخدم أو البريد وكلمة مرور المنصة. إذا سجّلت بجوجل، اختر المتابعة باستخدام Google."
+            : "Check your username or email and platform password. If you registered with Google, use Google sign-in.");
+          if (status === 403) return setError(ar ? "رفض الخادم طلب الدخول من هذا الرابط. جرّب الرابط السابق مؤقتًا." : "Sign-in blocked on this address. Try the previous site address.");
+          setError(ar ? "تعذّر الاتصال بخدمة الدخول. انتظر دقيقة ثم حاول مجددًا." : "Sign-in service unavailable. Wait a minute and try again.");
         },
       },
     );
@@ -84,7 +109,7 @@ export default function LoginPage() {
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="username">{t("login.username")}</Label>
+                <Label htmlFor="username">{ar ? "اسم المستخدم أو البريد الإلكتروني" : "Username or email"}</Label>
                 <Input
                   id="username"
                   value={username}
@@ -93,6 +118,8 @@ export default function LoginPage() {
                   required
                   autoFocus
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   data-testid="input-login-username"
                 />
               </div>
@@ -122,17 +149,17 @@ export default function LoginPage() {
                 </label>
               </div>
               {error && (
-                <div className="text-sm text-destructive" data-testid="text-login-error">
+                <div role="alert" className="text-sm text-destructive" data-testid="text-login-error">
                   {error}
                 </div>
               )}
               <Button
                 type="submit"
                 className="w-full"
-                disabled={login.isPending}
+                disabled={login.isPending || checking}
                 data-testid="button-login-submit"
               >
-                {login.isPending ? t("common.signingIn") : t("common.signIn")}
+                {login.isPending || checking ? t("common.signingIn") : t("common.signIn")}
               </Button>
             </form>
             <GoogleOptions mode="login"/>
