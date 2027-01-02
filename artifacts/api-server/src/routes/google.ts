@@ -10,7 +10,7 @@ import { allow, tooMany } from "../lib/limits";
 declare module "express-session" {
   interface SessionData {
     googleSignup?: {email:string; key:string; time:number};
-    googleFlow?: { state: string; time: number; linkId: number | null };
+    googleFlow?: { state: string; time: number; linkId: number | null; initiator?: number | null };
   }
 }
 const router = Router();
@@ -43,11 +43,13 @@ router.post("/google/start", async (req, res) => {
     res.sendStatus(503);
     return;
   }
-  if (
-    !req.is("application/json") ||
-    Boolean(req.body?.link) !== Boolean(req.userId)
-  ) {
+  const link = req.body?.link;
+  if (!req.is("application/json") || (link !== undefined && typeof link !== "boolean")) {
     res.sendStatus(400);
+    return;
+  }
+  if (link && !req.userId) {
+    res.sendStatus(401);
     return;
   }
   if (!(await allow("google-start", req.ip ?? "unknown", 60)))
@@ -64,7 +66,9 @@ router.post("/google/start", async (req, res) => {
   req.session.googleFlow = {
     state,
     time: Date.now(),
-    linkId: req.userId ?? null,
+    // تسجيل الدخول من جلسة مفتوحة لا يمنح إذن ربط الحساب.
+    initiator: req.userId ?? null,
+    linkId: link ? req.userId! : null,
   };
   res.json({
     url: oauth.generateAuthUrl({
@@ -101,7 +105,7 @@ router.get(["/google/callback", "/google/finish"], async (req, res) => {
     flow.state !== req.query.state ||
     typeof req.query.code !== "string" ||
     !oauth ||
-    flow.linkId !== (req.userId ?? null)
+    (flow.initiator ?? flow.linkId) !== (req.userId ?? null)
   ) {
     fail();
     return;
@@ -134,6 +138,7 @@ router.get(["/google/callback", "/google/finish"], async (req, res) => {
       const email=payload.email.trim().toLowerCase()
       const [old]=await db.select({id:usersTable.id}).from(usersTable).where(eq(usersTable.email,email)).limit(1)
       if(old){res.redirect("/login?google=unlinked");return}
+      if(req.userId){res.redirect("/login?google=switch");return}
       req.session.googleSignup={email,key,time:Date.now()}
       res.redirect("/register?google=complete");return
     }
