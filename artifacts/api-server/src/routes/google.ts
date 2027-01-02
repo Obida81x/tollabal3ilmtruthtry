@@ -3,6 +3,7 @@ import { OAuth2Client } from "google-auth-library";
 import { randomBytes, createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, settingsTable, usersTable } from "@workspace/db";
+import { serializeOwnUser } from "../lib/serializers";
 import { startSession } from "../lib/sessions";
 import { requireUser } from "../lib/auth";
 import { allow, tooMany } from "../lib/limits";
@@ -34,6 +35,43 @@ function meetConfig() {
   } = process.env;
   return id && secret && token ? { id, secret, token } : null;
 }
+// بداية الدخول الأصلي. لا نقبل معرّف العضو من الهاتف ولا نربط بالبريد وحده.
+router.post("/google/native", async (req, res) => {
+  const audience = process.env.GOOGLE_LOGIN_ID;
+  if (!audience) { res.sendStatus(503); return; }
+  const {idToken, link = false} = req.body ?? {};
+  if (!req.is("application/json") || typeof idToken !== "string" || idToken.length > 8192 ||
+      typeof link !== "boolean" || link !== Boolean(req.userId)) {
+    res.sendStatus(400); return;
+  }
+  if (!(await allow("google-native", req.ip ?? "unknown", 30, 600))) return tooMany(res);
+  const ticket = await new OAuth2Client().verifyIdToken({idToken, audience}).catch(() => null);
+  const payload = ticket?.getPayload();
+  if (!payload?.email_verified || !payload.email || !payload.sub) {
+    res.sendStatus(403); return;
+  }
+  const email = payload.email.trim().toLowerCase();
+  const key = "google:" + createHash("sha256").update(payload.sub).digest("base64url");
+  const [binding] = await db.select().from(settingsTable).where(eq(settingsTable.key, key));
+  if (!link && !binding) {
+    const [old] = await db.select({id: usersTable.id}).from(usersTable).where(eq(usersTable.email, email));
+    if (old) { res.status(409).json({error:"سجل الدخول بكلمة المرور أولاً ثم اربط Google من الإعدادات"}); return; }
+    res.json({signup:true, email}); return;
+  }
+  const id = link ? req.userId! : Number(binding?.value);
+  if (!Number.isSafeInteger(id) || id < 1) { res.sendStatus(403); return; }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id,id));
+  if (!user?.isActive || user.email?.toLowerCase() !== email) { res.sendStatus(403); return; }
+  if (link) {
+    const added = await db.insert(settingsTable).values({key,value:String(id)}).onConflictDoNothing().returning();
+    if (!added.length && binding?.value !== String(id)) { res.sendStatus(409); return; }
+    res.json({ok:true}); return;
+  }
+  const token = await startSession(req,user,true);
+  if (!token) { res.sendStatus(403); return; }
+  res.json({...serializeOwnUser(user),token});
+});
+// نهاية الدخول الأصلي
 router.get("/google/options", (_req, res) => {
   res.json({ login: !!client(), meet: !!meetConfig() });
 });

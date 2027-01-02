@@ -128,6 +128,11 @@ export async function notifyDevices(
                   message: {
                     token,
                     data: { event: "refresh" },
+                    // إشعار Apple عام بلا اسم المرسل أو نص المحادثة.
+                    apns: {
+                      headers: { "apns-priority": "10", "apns-push-type": "alert", "apns-collapse-id": "messages" },
+                      payload: { aps: { alert: { title: "مجتمع طلبة العلم", body: "لديك رسائل جديدة" }, sound: "default" } },
+                    },
                     android: {
                       priority: "HIGH",
                       collapse_key: "messages",
